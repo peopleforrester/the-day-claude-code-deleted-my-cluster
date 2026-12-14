@@ -780,9 +780,9 @@ No dependency was added.
 
 ## 2026-12-14 · The repo names the `continue-work` skill, not `/continue` (#59)
 
-llm-coding-workflow#875 asked for it: on 2026-11-28 the `continue` skill was
-renamed `continue-work`, because `/continue` is a Claude Code built-in alias of
-`/resume` and a skill of ours by that name is not the one that runs.
+llm-coding-workflow#875 requested this change. On 2026-11-28 the `continue`
+skill was renamed `continue-work`: `/continue` is a Claude Code built-in alias
+of `/resume`, so the built-in shadows any skill of ours by that name.
 `AGENTS.md`, the skill table in `docs/the-framework.md`, and the
 `session-start.sh` mirror's resume line now name `/continue-work`, and the
 tests that assert the resume line and the state check's message follow. The
