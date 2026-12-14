@@ -402,7 +402,7 @@ def test_session_start_reanchors_on_compact_with_a_clean_tree(git_repo: Path, tm
     assert "  Working tree clean" in out
     assert "  Next step: Ship the deck" in out
     assert "dropped are in: AGENTS.md PROJECT_STATE.md." in out
-    assert "PROJECT_STATE.md has no pending tasks; /continue resumes from it." in out
+    assert "PROJECT_STATE.md has no pending tasks; /continue-work resumes from it." in out
 
 
 def test_session_start_reanchors_on_compact_with_a_very_dirty_tree(git_repo: Path, tmp_path: Path) -> None:

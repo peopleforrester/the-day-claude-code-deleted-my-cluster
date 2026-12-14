@@ -29,7 +29,10 @@ CLI's `run_shell_command` and sends the warning as `additionalContext`.
 
 The live hooks that read the host they run on (the safety-net installer, the
 inbox, the per-repo objectives) are not published, so `session-start.sh` here
-carries the live re-anchor without them.
+carries the live re-anchor without them. Its resume line names
+`/continue-work`, as the live one does since the `continue` skill was renamed
+on 2026-11-28 (`/continue` is a Claude Code built-in alias of `/resume`); the
+rest of the script is still at `2255e69` (#59).
 
 These are the actual scripts behind [`docs/the-framework.md`](../docs/the-framework.md)
 and the talk. Paths, hostnames and usernames are replaced with `$HOME`, `$USER`

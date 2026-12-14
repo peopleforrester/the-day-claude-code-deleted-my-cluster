@@ -170,11 +170,11 @@ what catches the agent when a workflow goes wrong.
 | Skill | Triggered when | What it does |
 |---|---|---|
 | `/post-compact` | After a compaction event | Re-anchor context (manual mirror of the `session-start.sh` compact re-anchor) |
-| `/continue` | Resuming a session | Read `PROJECT_STATE.md`, task list, git log; pick next step |
+| `/continue-work` | Resuming a session | Read `PROJECT_STATE.md`, task list, git log; pick next step |
 | `/remediate` | After `/review-senior` | Convert review findings into phased TDD plan and ship them |
 | `/task` | Any task operation | Manage `tasks.yaml` with dependency tracking and crash recovery |
 | `/syncallthings` | Before any cross-repo work | Verify staging vs main drift, local vs remote sync |
-| `/init-state` | New repo onboarding | Deploy `PROJECT_STATE.md` + state-persistence rule so `/continue` works |
+| `/init-state` | New repo onboarding | Deploy `PROJECT_STATE.md` + state-persistence rule so `/continue-work` works |
 | `/prd` | Any PRD lifecycle operation | Create / list / amend / close PRDs and keep markdown + GitHub issue in sync |
 
 A `claude-config/rules/` tree (57 markdown files) loads

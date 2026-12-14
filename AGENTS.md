@@ -100,7 +100,7 @@ eight guardrails in any talk whose abstract promised them.
 
 ## State persistence
 
-Keep `PROJECT_STATE.md` current at every transition. `/continue` reads it.
+Keep `PROJECT_STATE.md` current at every transition. The `continue-work` skill (`/continue-work`) reads it.
 
 Record each decision about the repo or the talk in `decisions.md`, newest
 last. It is append-only: never edit a prior entry; correct one with a new

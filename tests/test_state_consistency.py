@@ -60,7 +60,7 @@ def test_next_step_section_has_content(project_state: str) -> None:
     inputs (abstract/bio and event date/timebox). Both inputs landed
     before the talk, so the specific-keyword assertion no longer
     applies. The general consistency guarantee remains: PROJECT_STATE.md
-    must always answer 'what's next?' for a future /continue session,
+    must always answer 'what's next?' for a future /continue-work session,
     so the section must be present and substantive.
     """
     lower = project_state.lower()
@@ -73,6 +73,6 @@ def test_next_step_section_has_content(project_state: str) -> None:
     next_h2 = rest.find("\n## ")
     section = rest[:next_h2] if next_h2 != -1 else rest
     assert len(section.strip()) >= 40, (
-        "Next step section is empty or near-empty. /continue cannot "
+        "Next step section is empty or near-empty. /continue-work cannot "
         "resume from a placeholder."
     )

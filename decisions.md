@@ -777,3 +777,17 @@ command now also needs `gh` read access to scripts-knowledge, recorded in
 AGENTS.md and `tests/README.md`.
 
 No dependency was added.
+
+## 2026-12-14 · The repo names the `continue-work` skill, not `/continue` (#59)
+
+llm-coding-workflow#875 asked for it: on 2026-11-28 the `continue` skill was
+renamed `continue-work`, because `/continue` is a Claude Code built-in alias of
+`/resume` and a skill of ours by that name is not the one that runs.
+`AGENTS.md`, the skill table in `docs/the-framework.md`, and the
+`session-start.sh` mirror's resume line now name `/continue-work`, and the
+tests that assert the resume line and the state check's message follow. The
+mirror takes only the resume line from the live hook, which made the same
+change; `hooks/README.md` says so and keeps the rest of the script dated at
+`2255e69`.
+
+No dependency was added.

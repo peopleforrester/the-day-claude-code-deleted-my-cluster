@@ -115,9 +115,9 @@ if [ -f "$CWD/PROJECT_STATE.md" ]; then
 
     PENDING_COUNT=$(grep -c '^\- \[ \]' "$CWD/PROJECT_STATE.md" 2>/dev/null || true)
     if [ "$PENDING_COUNT" -gt 0 ]; then
-        RESUME_LINE="PROJECT_STATE.md has $PENDING_COUNT pending tasks; /continue resumes from it."
+        RESUME_LINE="PROJECT_STATE.md has $PENDING_COUNT pending tasks; /continue-work resumes from it."
     else
-        RESUME_LINE="PROJECT_STATE.md has no pending tasks; /continue resumes from it."
+        RESUME_LINE="PROJECT_STATE.md has no pending tasks; /continue-work resumes from it."
     fi
     if [ "$PENDING_COUNT" -gt 0 ]; then
         # Extract the next step line if present
