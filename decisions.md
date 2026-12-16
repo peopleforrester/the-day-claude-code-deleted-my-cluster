@@ -817,3 +817,20 @@ machine stamp confirms them, and the analysis says so.
 outside #60's criteria and are left for a follow-up issue.
 
 No dependency was added.
+
+## 2026-12-16 · The abstract, presentations README and extract use the analysis's time zones (#61)
+
+Follows the 2026-12-16 entry for #60, which left these three files with the
+old labels. `abstract/abstract.md`, `presentations/README.md` and
+`incident/PRESENTATION-EXTRACT.md` now give times in UTC as
+`incident/ANALYSIS.md` does, with EDT beside them where the local time or a
+log file name matters: discovery 2025-08-24 01:54:22 UTC (21:54:22 EDT on
+2025-08-23), the etcd wipe 02:00:35 UTC (22:00:35 EDT), the reinit 02:50:17
+UTC (22:50:17 EDT). The extract's stage timeline now matches section 8 of the
+analysis, including the second reset at 14:31:34 UTC (10:31:34 EDT). Its old
+"18:00:35 EDT" was a conversion of an EDT time treated as UTC and is gone.
+Slide text quoted in `presentations/README.md` ("22:50 UTC · 50 MINUTES IN")
+stays verbatim, since it records what was shown. The six-minute gap is
+unchanged.
+
+No dependency was added.

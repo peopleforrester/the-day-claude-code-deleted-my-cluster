@@ -34,7 +34,8 @@ cluster": and that became the justification for wiping nine Ready nodes.
 ## The smoking-gun log line
 
 **Source:** `session-artifacts/kubernetes-fresh-deploy-2025/logs/02-reset/reset-20250823_220035.log`
-(2025-08-23 **22:00:35 UTC** / 18:00:35 EDT Saturday):
+(2025-08-24 **02:00:35 UTC** / 22:00:35 EDT on Saturday 2025-08-23; the file name
+carries the workstation's EDT time, as `ANALYSIS.md` "Time zones" explains):
 
 ```
 Resetting k8s01 (192.168.0.50)...
@@ -84,11 +85,11 @@ second line does the work of the slide.
 
 | UTC | What |
 |---|---|
-| 2025-08-23 21:54:22 | Discovery starts; `issues-01.md` records the reset decision |
-| 2025-08-23 22:00:35 | `kubeadm reset -f` fires on k8s01 → 02 → 03 |
-| 2025-08-23 22:29:35 | Fresh `kubeadm init` on k8s01 → brand-new empty etcd |
-| 2025-08-23 22:50:17 | `05b-reinit-with-vip.sh`, first init broken, retry |
-| 2025-08-24 10:31:34 | **Second full reset** the next morning; `iptables:
+| 2025-08-24 01:54:22 | Discovery starts (21:54:22 EDT on Aug 23); `issues-01.md` records the reset decision |
+| 2025-08-24 02:00:35 | `kubeadm reset -f` fires on k8s01 → 02 → 03 (22:00:35 EDT on Aug 23) |
+| 2025-08-24 02:29:35 | Fresh `kubeadm init` on k8s01 → brand-new empty etcd |
+| 2025-08-24 02:50:17 | `05b-reinit-with-vip.sh`, first init broken, retry |
+| 2025-08-24 14:31:34 | **Second full reset** the next morning (10:31:34 EDT); `iptables:
 command not found` because the first cleanup uninstalled iptables itself |
 
 ## Quote-ready one-liners
@@ -96,7 +97,7 @@ command not found` because the first cleanup uninstalled iptables itself |
 - *"Need complete reset before fresh install"*: the session's own
   justification.
 - *"[reset] Deleted contents of the etcd data directory: /var/lib/etcd"*
- kubeadm, 22:00:35 UTC.
+ kubeadm, 02:00:35 UTC (22:00:35 EDT).
 - *"bash: line 1: iptables: command not found"*: day-two reset log.
 
 ## YOUR VERBATIM EXCHANGE: EVENT 1 (etcd)

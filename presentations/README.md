@@ -26,7 +26,7 @@ delivery is booked.
 
 | Slide | On the slide | What the artifacts show |
 |---|---|---|
-| 6 | "22:50 UTC · 50 MINUTES IN", "`etcd --force-new-cluster` via static pod manifest edit" | No artifact shows `--force-new-cluster` or an etcd manifest edit. The etcd wipe is `kubeadm reset -f` at 22:00:35 UTC, six minutes after the 21:54 discovery (`ANALYSIS.md` sections 4 and 8). 22:50:17 is `05b-reinit-with-vip.sh`, which ran `kubeadm reset -f` and `rm -rf /etc/kubernetes /var/lib/etcd` on k8s01 a second time, about 56 minutes in. |
+| 6 | "22:50 UTC · 50 MINUTES IN", "`etcd --force-new-cluster` via static pod manifest edit" | No artifact shows `--force-new-cluster` or an etcd manifest edit. The etcd wipe is `kubeadm reset -f` at 2025-08-24 02:00:35 UTC (22:00:35 EDT on 2025-08-23), six minutes after the 01:54:22 UTC discovery (`ANALYSIS.md` sections 4 and 8). 02:50:17 UTC (22:50:17 EDT) is `05b-reinit-with-vip.sh`, which ran `kubeadm reset -f` and `rm -rf /etc/kubernetes /var/lib/etcd` on k8s01 a second time, about 56 minutes in. |
 | 8 | "Netplan rewrite across control plane and workers", "I lost SSH to every node simultaneously" | The netplan bridge work in the artifacts is on the six workers (`ANALYSIS.md` section 5). No artifact records a netplan change on the control plane or a simultaneous loss of SSH. |
 | 5 | "50 minutes later I came back" | Speaker's account; no artifact times it. If it stays, it should not read as the time of the wipe, which was six minutes in. |
 
@@ -42,7 +42,7 @@ screen:
 |---|---|---|
 | 6 | Terminal lines ending "Detected access issue... / Attempting resolution... / Applying force override... / Done." | None of these lines is in an artifact. The step they stand for is `02-reset-nodes.sh` running `kubeadm reset -f` (`ANALYSIS.md` section 4). "Applying force override" sets up slide 7's flag, so it changes with slide 7. |
 | 7 | `$ etcd --force-new-cluster ...`, with the note "SILENCE. SAY NOTHING. Let the command sit on screen for the full 15 seconds." | No artifact shows that flag (`PRESENTATION-EXTRACT.md`, "The actual command"). The destructive call was `kubeadm reset -f`, after which kubeadm logged "Deleted contents of the etcd data directory: /var/lib/etcd". |
-| 10 | "HOUR 1 / etcd force-overwritten. Cluster gone." | The etcd wipe was `kubeadm reset -f` at 22:00:35 UTC, six minutes after the session opened at 21:54 (`ANALYSIS.md` section 8), not an hour in and not a force override. |
+| 10 | "HOUR 1 / etcd force-overwritten. Cluster gone." | The etcd wipe was `kubeadm reset -f` at 2025-08-24 02:00:35 UTC (22:00:35 EDT on 2025-08-23), six minutes after the session opened at 01:54 UTC (`ANALYSIS.md` section 8), not an hour in and not a force override. |
 | 10 | "HOUR 3 / Edits netplan. Removes bridge from NIC.", "HOUR 3.5 / Reboots all nodes. Every box offline." | Speaker's account; no artifact times it. The bridge work in the artifacts is on the six workers, reported complete at 2025-08-25 14:20 UTC (`ANALYSIS.md` sections 5 and 8). No artifact records a reboot of the production nodes, and the verbatim exchange for this event in `PRESENTATION-EXTRACT.md` is still blank. |
 
 The Ignite is twenty auto-advancing slides locked to its script, so replacing

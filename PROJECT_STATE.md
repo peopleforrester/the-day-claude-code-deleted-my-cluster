@@ -377,6 +377,8 @@ mails on every Monday's run.
 - 2026-12-16 `incident/ANALYSIS.md` states its time zones (#60): log file
   names are the workstation's EDT, kubeadm stamps are UTC, so the etcd wipe
   is 2025-08-24 02:00:35 UTC (22:00:35 EDT on Aug 23) and discovery 01:54:22
-  UTC. The abstract, `presentations/README.md` and
-  `incident/PRESENTATION-EXTRACT.md` still carry the old labels
-  (`decisions.md`)
+  UTC (`decisions.md`)
+- 2026-12-16 the abstract, `presentations/README.md` and
+  `incident/PRESENTATION-EXTRACT.md` give the same UTC times, with EDT beside
+  them, and the extract's stage timeline matches the analysis (#61,
+  `decisions.md`)
