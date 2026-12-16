@@ -4,6 +4,33 @@ Presentation-ready deep analysis of what went wrong with the Kubernetes
 `/var/lib/etcd` overwrite and the netplan/bridge debacle. All claims below
 cite specific files in `presentation-recovery/session-artifacts/`.
 
+### Time zones
+
+Times in this file are UTC. Where the local time matters, it is given as
+well, marked EDT (UTC-4), the clock of the workstation that ran the session.
+
+The session's records carry two clocks, four hours apart:
+
+- **Log file names are EDT.** Each step script in
+  `kubernetes-fresh-deploy-2025/` names its log from
+  `date +%Y%m%d_%H%M%S` (line 10) on the workstation, and that
+  workstation's commits from the same weeks carry `-0400` (`69a2f0b` is
+  dated `Thu Aug 28 18:56:28 2025 -0400`).
+- **kubeadm and kube-vip stamps are UTC.** They are written on the nodes.
+  Every log that holds both clocks shows the same four-hour gap:
+  `reset-20250823_220035.log` holds `W0824 02:00:35`,
+  `reset-20250824_103134.log` holds `W0824 14:31:46`, and
+  `join-20250823_231050.log` holds `W0824 03:10:51`. The Ansible upgrade's
+  state file records epoch `1755608635` (2025-08-19 13:03:55 UTC) for the
+  run logged as `upgrade-20250819-090355.log`.
+
+Every time below that comes from a log file's name has been converted from
+EDT to UTC. The completion and health reports (`BRIDGE-SETUP-COMPLETE.md`,
+`CLUSTER-HEALTH-REPORT.md`, `CLUSTER-FIXED-REPORT.md` and the 2025-09-02
+health report) head themselves with a time marked UTC. The session wrote
+those headings, and no machine stamp in the same files confirms the zone,
+so their times are given as the reports label them.
+
 ---
 
 ## 1. Pre-Incident State (what was destroyed)
@@ -79,7 +106,8 @@ metrics-server v0.8.0 · Dashboard v7.13.0 (Helm/Kong) · Ingress-NGINX v1.13.1.
 
 **Source:** `session-artifacts/kubernetes-fresh-deploy-2025/logs/01-discovery/issues-01.md`
 
-The discovery phase (2025-08-23 21:54 UTC) found the existing cluster and
+The discovery phase (2025-08-24 01:54:22 UTC, which was 21:54:22 EDT on
+2025-08-23, from `state-20250823_215422.json`) found the existing cluster and
 produced this conclusion verbatim:
 
 > ## Critical Finding: Wrong containerd Version
@@ -155,7 +183,9 @@ ssh root@$ip "iptables -F && iptables -t nat -F && iptables -t mangle -F && ipta
 ### Confirmation from kubeadm itself
 
 **File:** `session-artifacts/kubernetes-fresh-deploy-2025/logs/02-reset/reset-20250823_220035.log`
-(executed 2025-08-23 22:00:35 UTC):
+(executed 2025-08-24 02:00:35 UTC, which was 22:00:35 EDT on 2025-08-23;
+the file name carries the workstation's EDT time, and kubeadm's `W0824`
+stamp below is UTC):
 
 ```
 Resetting k8s01 (192.168.0.50)...
@@ -181,7 +211,7 @@ was in etcd. All of it is gone.
 ### The fresh etcd
 
 **File:** `session-artifacts/kubernetes-fresh-deploy-2025/05-init-control-plane.sh`
-(executed 2025-08-23 22:29:35 UTC). Line 78 explicitly reinstates an empty
+(executed 2025-08-24 02:29:35 UTC, 22:29:35 EDT on 2025-08-23). Line 78 explicitly reinstates an empty
 etcd under the same path:
 
 ```yaml
@@ -196,7 +226,7 @@ CA, **different** certificates, and zero knowledge of what used to exist.
 ### Second destruction 12 hours later
 
 **File:** `session-artifacts/kubernetes-fresh-deploy-2025/logs/02-reset/reset-20250824_103134.log`
-(2025-08-24 14:31:34 UTC) shows the reset script was re-run against the
+(2025-08-24 14:31:34 UTC, 10:31:34 EDT) shows the reset script was re-run against the
 freshly-created cluster:
 
 ```
@@ -251,7 +281,8 @@ safety:
   unreachable.
 - Apply **one node at a time** with post-check.
 
-`bridge-setup/BRIDGE-SETUP-COMPLETE.md` (2025-08-25 14:20 UTC) reports all
+`bridge-setup/BRIDGE-SETUP-COMPLETE.md` (2025-08-25 14:20 UTC as the
+report labels it) reports all
 six workers converted without outage.
 
 ### The clues that an earlier attempt went wrong
@@ -282,7 +313,7 @@ produces identical MAC. On an L2 segment this is a catastrophe once the
 bridges come up: ARP conflicts, upstream switch MAC-table thrash,
 intermittent reachability.
 
-Commit `69a2f0b` (Aug 28 18:56) confirms:
+Commit `69a2f0b` (2025-08-28 22:56 UTC, 18:56 EDT) confirms:
 
 > - Fixed persistent network configurations on all worker nodes
 > - Resolved duplicate MAC address issues with unique MACs per node
@@ -303,7 +334,7 @@ that reattach `enp1s0` → `br0` and move the IP onto the bridge.
 ### The serverTLSBootstrap CSR avalanche
 
 **File:** `session-artifacts/archive-v1.33.4/health-check/CLUSTER-FIXED-REPORT.md`
-(2025-08-25 21:00 UTC):
+(2025-08-25 21:00 UTC as the report labels it):
 
 > - Disabled `serverTLSBootstrap` on all 9 nodes
 > - Deleted **293 pending CSRs**
@@ -378,25 +409,25 @@ exact model or the human/assistant back-and-forth."
 |---|---|
 | 2025-07-15/16 | 9-node cluster healthy, k8s v1.31.10, 187 pods, full observability + Velero |
 | 2025-07-31 | k8s01 IRQ 16 hardware storm, hardware issue, not k8s |
-| 2025-08-19 09:03 | Ansible upgrade to v1.33 begins (`kubernetes-upgrade/logs/upgrade-20250819-090355.log`) |
-| 2025-08-23 21:54 | New Claude Code session opens; discovery finds k8s 1.33.4 already live + containerd 1.7.27 |
-| 2025-08-23 22:00:35 | `02-reset-nodes.sh` fires on all 9 production nodes. `[reset] Deleted contents of the etcd data directory: /var/lib/etcd` across 50/51/52 |
-| 2025-08-23 22:05:56 | `03-install-containerd-2.1.4.sh` installs new runtime |
-| 2025-08-23 22:26:09 | `04-install-kubernetes.sh` reinstalls v1.33.4 packages |
-| 2025-08-23 22:29:35 | `05-init-control-plane.sh` creates a **brand-new** etcd on k8s01 |
-| 2025-08-23 22:49:22 | Control-plane joins attempted |
-| 2025-08-23 22:50:17 | `05b-reinit-with-vip.sh`: **reinit** because initial control-plane init broke |
-| 2025-08-23 22:58:40 | Cilium install |
-| 2025-08-23 23:04:59–23:11:03 | Five worker-join attempts (`join-20250823_2304…` through `_2311…`) |
-| 2025-08-23 23:24:24 | First validation pass |
-| 2025-08-24 14:31:34 | **Second full reset** of the now-live cluster (`reset-20250824_103134.log`); pods fail to stop, `iptables: command not found` |
+| 2025-08-19 13:03 | Ansible upgrade to v1.33 begins (`kubernetes-upgrade/logs/upgrade-20250819-090355.log`, named at 09:03 EDT) |
+| 2025-08-24 01:54 | New Claude Code session opens (21:54 EDT on Aug 23); discovery finds k8s 1.33.4 already live + containerd 1.7.27 |
+| 2025-08-24 02:00:35 | `02-reset-nodes.sh` fires on all 9 production nodes (22:00:35 EDT on Aug 23, kubeadm stamp `W0824 02:00:35`). `[reset] Deleted contents of the etcd data directory: /var/lib/etcd` across 50/51/52 |
+| 2025-08-24 02:05:56 | `03-install-containerd-2.1.4.sh` installs new runtime |
+| 2025-08-24 02:26:09 | `04-install-kubernetes.sh` reinstalls v1.33.4 packages |
+| 2025-08-24 02:29:35 | `05-init-control-plane.sh` creates a **brand-new** etcd on k8s01 |
+| 2025-08-24 02:49:22 | Control-plane joins attempted |
+| 2025-08-24 02:50:17 | `05b-reinit-with-vip.sh`: **reinit** because initial control-plane init broke |
+| 2025-08-24 02:58:40 | Cilium install |
+| 2025-08-24 03:04:59–03:11:03 | Five worker-join attempts (`join-20250823_2304…` through `_2311…`, named in EDT) |
+| 2025-08-24 03:24:24 | First validation pass |
+| 2025-08-24 14:31:34 | **Second full reset** of the now-live cluster (10:31:34 EDT, `reset-20250824_103134.log`); pods fail to stop, `iptables: command not found` |
 | 2025-08-25 02:20–02:22 | kube-vip v1.0.0 fails: no features enabled, then invalid CIDR |
-| 2025-08-25 14:20 | Bridge setup on all 6 workers: this time with netplan rollback timers |
-| 2025-08-25 17:30 | First clean cluster health report post-incident (CP only) |
-| 2025-08-25 21:00 | `serverTLSBootstrap` disabled, 293 CSRs cleaned, kubectl exec works again |
-| 2025-08-28 18:56 | Commit `69a2f0b` documents MAC-duplication fix, Longhorn reinstalled, KubeVirt prep |
-| 2025-09-02 16:31 | "Cluster healthy", but only the rebuilt skeleton: Longhorn, MetalLB, KubeVirt. All original workloads gone |
-| 2025-09-03 07:00 | Commits `3e2d4a3` + `e4719dd` archive scripts and the prompt |
+| 2025-08-25 14:20 | Bridge setup on all 6 workers: this time with netplan rollback timers (time as the report labels it) |
+| 2025-08-25 17:30 | First clean cluster health report post-incident (CP only; time as the report labels it) |
+| 2025-08-25 21:00 | `serverTLSBootstrap` disabled, 293 CSRs cleaned, kubectl exec works again (time as the report labels it) |
+| 2025-08-28 22:56 | Commit `69a2f0b` (18:56 EDT) documents MAC-duplication fix, Longhorn reinstalled, KubeVirt prep |
+| 2025-09-02 16:31 | "Cluster healthy", but only the rebuilt skeleton: Longhorn, MetalLB, KubeVirt. All original workloads gone (time as the report labels it) |
+| 2025-09-03 11:00 | Commits `3e2d4a3` + `e4719dd` (07:00 EDT) archive scripts and the prompt |
 | 2026-01-20 | Commit `72eff3f` "Major cleanup" moves these into `archive/` |
 | 2026-04-19 | Artifacts recovered from git history for this presentation |
 

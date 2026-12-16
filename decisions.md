@@ -791,3 +791,29 @@ change; `hooks/README.md` says so and keeps the rest of the script dated at
 `2255e69`.
 
 No dependency was added.
+
+## 2026-12-16 · The incident analysis states its time zones; log-name times are EDT (#60)
+
+`incident/ANALYSIS.md` labeled the first reset 2025-08-23 22:00:35 UTC while
+quoting kubeadm's `W0824 02:00:35` for the same moment. The session's logs in
+`mforrester-home-lab` settle which clock is which. Each step script names its
+log from `date +%Y%m%d_%H%M%S` on the workstation, whose commits from those
+weeks carry `-0400`. kubeadm and kube-vip stamp in UTC on the nodes. Every log
+that holds both shows a four-hour gap (`reset-20250823_220035.log`,
+`reset-20250824_103134.log`, `join-20250823_231050.log`), and the Ansible
+upgrade's state file records epoch `1755608635`, 13:03:55 UTC, for the log
+named `upgrade-20250819-090355.log`.
+
+The analysis now opens with a "Time zones" section and gives every time in
+UTC, adding EDT where the local time matters. The etcd wipe is 2025-08-24
+02:00:35 UTC (22:00:35 EDT on 2025-08-23) and discovery 2025-08-24 01:54:22
+UTC (21:54:22 EDT). The other log-name times and the commit times were
+converted the same way. The second reset's 14:31:34 UTC was already right.
+The report headings the session wrote with "UTC" stay as labeled, since no
+machine stamp confirms them, and the analysis says so.
+
+`abstract/abstract.md`, `presentations/README.md` and
+`incident/PRESENTATION-EXTRACT.md` still carry the old labels. They are
+outside #60's criteria and are left for a follow-up issue.
+
+No dependency was added.

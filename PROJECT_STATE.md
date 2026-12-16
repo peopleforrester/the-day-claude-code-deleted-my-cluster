@@ -374,3 +374,9 @@ mails on every Monday's run.
   root, and fails on any "a system tempdir path" finding, with a probe that
   fails if the checker stops wording a `/tmp` path that way. The E2E command
   now also needs `gh` read access to scripts-knowledge
+- 2026-12-16 `incident/ANALYSIS.md` states its time zones (#60): log file
+  names are the workstation's EDT, kubeadm stamps are UTC, so the etcd wipe
+  is 2025-08-24 02:00:35 UTC (22:00:35 EDT on Aug 23) and discovery 01:54:22
+  UTC. The abstract, `presentations/README.md` and
+  `incident/PRESENTATION-EXTRACT.md` still carry the old labels
+  (`decisions.md`)
