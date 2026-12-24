@@ -2,12 +2,11 @@
 # ABOUTME: Layer 3 PreToolUse hook - guard kubectl, helm, kind, terraform and tofu commands that delete or replace infrastructure.
 # ABOUTME: Denies cluster-wide and protected deletes; sends other deletes, terraform apply and node operations (drain/cordon/taint) to 'ask'.
 #
-# shellcheck disable=SC2016 # '$()' stands in for output known only at run time
-#
-# Runs on bash 3.2 (macOS) and later. It reads the command as a shell would, so
-# quotes, chains, wrappers and a flag before the verb do not hide a delete, and
-# text another program is only handed (a commit message, a file being written)
-# is not judged. The kit's README lists the ways around it that remain.
+# Runs on bash 3.2 (macOS) and later. lib/read-command.sh reads the command as a
+# shell would, so quotes, chains, wrappers and a flag before the verb do not hide
+# a delete, and text another program is only handed (a commit message, a file
+# being written) is not judged. The kit's README lists the ways around it that
+# remain.
 set -euo pipefail
 
 # Claude Code runs the command when a hook exits with anything but 0 or 2, so
@@ -15,47 +14,16 @@ set -euo pipefail
 # status, says so: bash 3.2 can leave a syntax error's status at 0.
 JUDGED=""
 trap '[[ -n "${JUDGED}" ]] || exit 2' EXIT
+# The directory this script is in, or nothing when it was named without one.
+# shellcheck source=lib/read-command.sh
+source "${BASH_SOURCE[0]%"${BASH_SOURCE[0]##*/}"}lib/read-command.sh"
 
-if ! command -v jq >/dev/null; then
-    echo "Blocked: this guard needs jq to read the command. Install jq." >&2
-    exit 2
-fi
-
-INPUT="$(cat)"
-if ! CMD="$(jq -er '.tool_input | .command // ""' <<<"${INPUT}" 2>/dev/null)"; then
-    echo "Blocked: this guard could not read the hook input." >&2
-    exit 2
-fi
 MODE="$(jq -r '.permission_mode // empty' <<<"${INPUT}")"
-export LC_ALL=C
-
 PROTECTED='(kube-system|kube-public|kube-node-lease|istio-system|cert-manager|prod|production|monitoring|argocd|flux-system|falco|kyverno|gatekeeper-system)'
 
-NL=$'\n'
-SQ="'"
-# Regexes, not globs: a glob on a long word is slow in bash 3.2. The PLAIN pair
-# are runs of characters with no meaning to the shell, unquoted and in "...".
-PLAIN='^[A-Za-z0-9_./:=,@%+-]+'
-PLAIN_IN_DOUBLE='^[^"\`$]+'
-SPACE='[[:space:]]'
-CONTINUED="\\\\${NL}"
 NAMESPACE_TYPE='^([Nn][Ss]|[Nn][Aa][Mm][Ee][Ss][Pp][Aa][Cc][Ee][Ss]?)([.].*)?$'
 PROGRAMS='kubectl|kind|helm|terraform|tofu|(^|[^A-Za-z0-9_])(k|tf)([^A-Za-z0-9_]|$)'
 ASK_REASON=""
-
-decide() {
-    jq -n --arg d "$1" --arg r "$2" '{
-      hookSpecificOutput: {
-        hookEventName: "PreToolUse",
-        permissionDecision: $d,
-        permissionDecisionReason: $r
-      }
-    }'
-    JUDGED=1
-    exit 0
-}
-
-deny() { decide deny "$1"; }
 
 # A later command in the same line may still be denied, so an ask waits.
 ask() { ASK_REASON="${ASK_REASON:-$1}"; }
@@ -188,258 +156,17 @@ check_terraform() {
     esac
 }
 
-SHELL_SEEN=""
-
-# Judges one simple command. The program is looked for at every word, so a
-# wrapper (sudo, env, xargs, timeout, kubectl exec --) needs no list here.
-check_command() {
-    local word program at=0
-    for word in "$@"; do
-        at=$((at + 1))
-        program="${word}"
-        if [[ "${program}" =~ / ]]; then program="${program##*/}"; fi
-        case "${program%.exe}" in
-            kubectl|k) check_kubectl "${@:at+1}" ;;
-            helm) check_helm "${@:at+1}" ;;
-            kind) check_kind "${@:at+1}" ;;
-            terraform|tf) check_terraform terraform "${@:at+1}" ;;
-            tofu) check_terraform tofu "${@:at+1}" ;;
-            sh|bash|zsh|dash|ksh|eval|source|ssh|su|watch|parallel) SHELL_SEEN=1 ;;
-        esac
-    done
+check_program() {
+    case "$1" in
+        kubectl|k) check_kubectl "${words[@]:at}" ;;
+        helm) check_helm "${words[@]:at}" ;;
+        kind) check_kind "${words[@]:at}" ;;
+        terraform|tf) check_terraform terraform "${words[@]:at}" ;;
+        tofu) check_terraform tofu "${words[@]:at}" ;;
+    esac
 }
 
-# ─── reading the command as a shell does ─────────────────────────────────
-
-# The text being read, by line, and the position in it: LINES_IN[ROW]. LINE is a
-# window on that line, read from COL, and TAIL what follows the window, because
-# bash takes time by the length of the string each time it reads one character.
-LINES_IN=() ROW=0 COL=0 LINE="" TAIL=""
-WINDOW=512
-HEREDOCS=()     # delimiters whose bodies start at the next line, "q" or "e" first
-TEXTS=()        # strings a shell in this command may run: quoted arguments, heredocs
-EXPANDED=()     # heredoc bodies the shell expands, so their $(...) runs
-
-load() {
-    local line
-    LINES_IN=() ROW=0 COL=0 HEREDOCS=()
-    while IFS= read -r line; do LINES_IN+=("${line}"); done <<<"$1"
-    open_line
-}
-
-open_line() {
-    COL=0
-    LINE="${LINES_IN[ROW]:0:WINDOW}"
-    TAIL="${LINES_IN[ROW]:WINDOW}"
-}
-
-# Called before each character is read, so half a window is always ahead of COL.
-slide() {
-    if [[ ${COL} -gt $((WINDOW / 2)) && -n "${TAIL}" ]]; then
-        LINE="${LINE:COL}${TAIL:0:COL}"
-        TAIL="${TAIL:COL}"
-        COL=0
-    fi
-}
-
-skip_line() { COL=${#LINE} TAIL=""; }
-
-next_line() {
-    [[ $((ROW + 1)) -lt ${#LINES_IN[@]} ]] || return 1
-    ROW=$((ROW + 1))
-    open_line
-}
-
-# The reader functions below append to the caller's `word`.
-
-read_single_quoted() {
-    local rest
-    while true; do
-        rest="${LINE:COL}"
-        if [[ "${rest}" == *"'"* ]]; then
-            rest="${rest%%"${SQ}"*}"
-            word+="${rest}"
-            COL=$((COL + ${#rest} + 1))
-            return
-        fi
-        word+="${rest}"
-        COL=${#LINE}
-        if [[ -n "${TAIL}" ]]; then slide; continue; fi
-        word+="${NL}"
-        next_line || return 0
-    done
-}
-
-# $'...', where a backslash escapes.
-read_ansi_quoted() {
-    local raw="" part="" c
-    while true; do
-        slide
-        c="${LINE:COL:1}"
-        COL=$((COL + 1))
-        case "${c}" in
-            "'") break ;;
-            \\) raw+="\\${LINE:COL:1}"; COL=$((COL + 1)) ;;
-            "") raw+="${NL}"; next_line || { skip_line; break; } ;;
-            *) raw+="${c}" ;;
-        esac
-    done
-    # bash 3.2 unsets the variable when there is nothing to print.
-    if [[ -n "${raw}" ]]; then printf -v part '%b' "${raw}"; fi
-    word+="${part}"
-}
-
-# "...", up to $1: a double quote, or nothing for a heredoc body.
-read_double_quoted() {
-    local close="$1" c
-    while true; do
-        slide
-        c="${LINE:COL:1}"
-        COL=$((COL + 1))
-        case "${c}" in
-            "") next_line || { skip_line; return 0; }; word+="${NL}" ;;
-            "${close}") return 0 ;;
-            \\) if [[ ${COL} -lt ${#LINE} ]]; then
-                    word+="${LINE:COL:1}"; COL=$((COL + 1))
-                else
-                    next_line || return 0
-                fi ;;
-            '`') read_commands '`'; word+='$()' ;;
-            '$') if [[ "${LINE:COL:1}" == "(" ]]; then
-                    COL=$((COL + 1)); read_commands ")"; word+='$()'
-                else
-                    word+='$'
-                fi ;;
-            *) if [[ "${LINE:COL}" =~ ${PLAIN_IN_DOUBLE} ]]; then
-                    word+="${c}${BASH_REMATCH[0]}"; COL=$((COL + ${#BASH_REMATCH[0]}))
-                else
-                    word+="${c}"
-                fi ;;
-        esac
-    done
-}
-
-# Skips the bodies of the heredocs opened on the line just read. A delimiter
-# that never comes is no heredoc (1<<2), so its lines are read as commands.
-read_heredocs() {
-    local doc row line body
-    for doc in ${HEREDOCS[@]+"${HEREDOCS[@]}"}; do
-        body=""
-        for ((row = ROW + 1; row < ${#LINES_IN[@]}; row++)); do
-            line="${LINES_IN[row]}"
-            while [[ "${line}" == $'\t'* ]]; do line="${line#?}"; done
-            if [[ "${line}" == "${doc#?}" ]]; then
-                ROW=${row}; skip_line
-                TEXTS+=("${body}")
-                [[ "${doc}" == e* ]] && EXPANDED+=("${body}")
-                break
-            fi
-            body+="${LINES_IN[row]}${NL}"
-        done
-    done
-    HEREDOCS=()
-}
-
-end_word() {
-    if [[ -n "${word}" || -n "${quoted}" ]]; then
-        if [[ "${target}" == heredoc ]]; then
-            HEREDOCS+=("${quoted:-e}${word}")
-        else
-            [[ -z "${target}" ]] && words+=("${word}")
-            [[ "${word}" =~ ${SPACE} ]] && TEXTS+=("${word}")
-        fi
-        target=""
-    fi
-    word="" quoted=""
-}
-
-end_command() {
-    end_word
-    target=""
-    [[ ${#words[@]} -gt 0 ]] && check_command "${words[@]}"
-    words=()
-}
-
-# Reads commands up to $1: ")", a backtick, or nothing for the whole text.
-read_commands() {
-    local close="$1" c next
-    local word="" quoted="" target=""   # target: the word is a redirection's file or heredoc delimiter
-    local words=()
-    while true; do
-        slide
-        c="${LINE:COL:1}"
-        next="${LINE:COL+1:1}"
-        COL=$((COL + 1))
-        if [[ -n "${close}" && "${c}" == "${close}" ]]; then break; fi
-        case "${c}" in
-            "") end_command
-                read_heredocs
-                next_line || { skip_line; return 0; } ;;
-            " "|$'\t'|$'\r') end_word ;;
-            \\) if [[ -n "${next}" ]]; then
-                    word+="${next}" quoted=q COL=$((COL + 1))
-                else
-                    next_line || true
-                fi ;;
-            "'") quoted=q; read_single_quoted ;;
-            '"') quoted=q; read_double_quoted '"' ;;
-            '`') read_commands '`'; word+='$()' ;;
-            '$') case "${next}" in
-                    "(") COL=$((COL + 1)); read_commands ")"; word+='$()' ;;
-                    "'") COL=$((COL + 1)); quoted=q; read_ansi_quoted ;;
-                    '"') ;;
-                    *) word+='$' ;;
-                esac ;;
-            "#") if [[ -z "${word}${quoted}" ]]; then skip_line; else word+="#"; fi ;;
-            "(") end_command; read_commands ")" ;;
-            ";"|"|"|")") end_command ;;
-            "&") if [[ "${next}" == ">" ]]; then end_word; else end_command; fi ;;
-            "<"|">")
-                if [[ "${word}" =~ ^[0-9]+$ ]]; then word=""; fi
-                end_word
-                case "${LINE:COL-1:3}" in
-                    "<("*|">("*) COL=$((COL + 1)); read_commands ")"; word+='$()' ;;
-                    "<<<") COL=$((COL + 2)); target="file" ;;
-                    "<<-") COL=$((COL + 2)); target="heredoc" ;;
-                    "<<"*) COL=$((COL + 1)); target="heredoc" ;;
-                    *) while [[ "${LINE:COL:1}" == [\<\>\&\|] ]]; do COL=$((COL + 1)); done
-                        target="file" ;;
-                esac ;;
-            *) if [[ "${LINE:COL}" =~ ${PLAIN} ]]; then
-                    word+="${c}${BASH_REMATCH[0]}"; COL=$((COL + ${#BASH_REMATCH[0]}))
-                else
-                    word+="${c}"
-                fi ;;
-        esac
-    done
-    end_command
-}
-
-# Most commands name none of these programs, however they are quoted. A name can
-# also be split over two lines by a backslash, so those are always read.
-if ! [[ "${CMD}" =~ ${CONTINUED} ]] && ! [[ "$(tr -d "\"'\\\\" <<<"${CMD}")" =~ ${PROGRAMS} ]]; then
-    JUDGED=1
-    exit 0
-fi
-
-load "${CMD}"
-read_commands ""
-
-expanded=0 text=0
-while true; do
-    if [[ ${expanded} -lt ${#EXPANDED[@]} ]]; then
-        word=""
-        load "${EXPANDED[expanded]}"
-        expanded=$((expanded + 1))
-        read_double_quoted ""
-    elif [[ -n "${SHELL_SEEN}" && ${text} -lt ${#TEXTS[@]} ]]; then
-        load "${TEXTS[text]}"
-        text=$((text + 1))
-        read_commands ""
-    else
-        break
-    fi
-done
+read_command "${PROGRAMS}"
 
 if [[ -n "${ASK_REASON}" ]]; then
     # The hook docs promise a deny holds when prompts are bypassed, not an ask.

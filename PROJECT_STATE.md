@@ -388,3 +388,8 @@ mails on every Monday's run.
   Delete the Cluster lab). The kit README lists what is blocked and the ways
   around that remain, and `tests/test_layer3_cluster_guard.py` runs both lists
   through the hooks (`decisions.md`)
+- 2026-12-24 the kit's `block-destructive-bash.sh` reads the command as a shell
+  does (#63): `rm -r -f`, `rm --recursive --force` and `kubeadm --v=5 reset` are
+  denied, and a commit message or file text that mentions one passes. The reader
+  it shares with `block-kubectl-destructive.sh` is `hooks/lib/read-command.sh`
+  (`decisions.md`)

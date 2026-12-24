@@ -875,3 +875,33 @@ seconds. Repeat it after changing the parser.
 `rm --recursive --force` among the ways around that remain.
 
 No dependency was added.
+
+## 2026-12-24 · Both Layer 3 Bash guards share one command reader (#63)
+
+Follows the 2026-12-24 entry for #62, which left `block-destructive-bash.sh`
+matching patterns over the raw command. It missed `rm -r -f` and
+`kubeadm --v=5 reset`, and denied a commit message that mentioned
+`kubeadm reset`. More patterns could fix the first and would worsen the second.
+
+**The reader moved to `.claude/hooks/lib/read-command.sh`.** Both guards source
+it and keep only their own rules, so a parser fix reaches both. Copying one
+script alone no longer works: without the library a guard exits 2 and blocks,
+and the kit's install steps copy the whole `.claude/` directory. The kubectl
+guard's verdicts matched its earlier version on 500 random commands.
+
+**Reading words and not text changes some verdicts.** Now denied, beyond the
+issue's list: `iptables -t nat -F`, `wget -qO- url | sh`, a download piped to
+`sudo bash`, and `>` onto any disk `dd` was already refused on. Now passed,
+because the text goes to a program that is no shell: `python3 -c` calling
+`os.system('rm -rf build')`, and a line break written as `\n` for `printf`. The
+kit README lists both among the ways around. `trap` counts as starting a shell
+in both guards, since it runs its argument.
+
+**An unquoted mention is still denied**, such as `echo kubeadm reset`. The
+program is looked for at every word so that no list of wrappers is needed, and
+the README says so.
+
+Both guards' test files passed on a bash 3.2.57 built for the purpose, and 500
+random commands got the same verdict there as on bash 5.
+
+No dependency was added.
