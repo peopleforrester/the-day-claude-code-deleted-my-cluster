@@ -106,9 +106,9 @@ when it stands alone, so `kubectl get pods; kubectl delete deployment web`
 still reaches a person.
 
 The guard needs `jq`. If `jq` is missing or the input cannot be read, it blocks
-every Bash call and says why. `"onFailure": "block"` in `settings.json` covers a
-guard that is missing, not executable or timed out; it needs Claude Code
-v2.1.295 or later.
+every Bash call and says why. If the script is absent, lacks its execute bit or
+times out, `"onFailure": "block"` in `settings.json` blocks the call. That
+setting needs Claude Code v2.1.295 or later.
 
 ## Ways around that remain
 
@@ -125,22 +125,20 @@ The hook sees one command's text and nothing else. Each of these gets past it:
 | `terraform state rm aws_instance.web`, `terraform workspace delete lab` | Terraform loses track of infrastructure without destroying it. |
 | `rm --recursive --force build` | `block-destructive-bash.sh` matches patterns, and this spelling is not one of them. |
 
-Four more have no single command to show:
+Four more ways have no single command to show.
 
-- **A shell alias.** `k` and `tf` are read as `kubectl` and `terraform`; any
-  other alias is not.
-- **Another tool.** The matcher is `Bash`. The PowerShell tool, an MCP server
-  with a delete tool, and the shell commands a skill runs as it loads never
-  reach this hook.
-- **The kit itself.** Nothing here stops an edit to `.claude/hooks/` or
-  `settings.json`.
-- **The person.** An ask is only as good as the reading it gets before the yes.
+- The hook reads the aliases `k` and `tf` as `kubectl` and `terraform`. It does
+  not know any other alias.
+- The matcher is `Bash`. The PowerShell tool, an MCP server with a delete tool,
+  and the shell commands a skill runs as it loads never reach this hook.
+- Nothing here stops an edit to `.claude/hooks/` or `settings.json`.
+- A person can approve an ask without reading it.
 
 To close them, take the power away from the agent: a kubeconfig whose
 ServiceAccount cannot delete ([Layer 2](../layer-2-kubernetes/)), cloud
-credentials that can plan and not apply, and `terraform apply` run by CI after
-review ([Layer 1](../layer-1-git-ci/)). This hook catches the mistake; those
-limits hold against an agent that is trying.
+credentials that can only plan, and `terraform apply` run by CI after
+review ([Layer 1](../layer-1-git-ci/)). Those limits hold even when the agent
+finds a command this hook does not know.
 
 ## Exit-code contract (what your hooks can return)
 
