@@ -105,7 +105,7 @@ check_kubectl() {
                         [[ "${name}" =~ ${PROTECTED} ]] && deny "Refusing to delete protected namespace '${name}'."
                     done
                 elif [[ "${type}" == all && -n "${ALL}" ]]; then
-                    deny "Refusing kubectl delete all --all."
+                    deny "Refusing kubectl delete all --all."  # guardrails:allow-destructive
                 fi
             done
             ask "kubectl delete requires human approval." ;;

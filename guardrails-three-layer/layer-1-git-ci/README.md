@@ -52,11 +52,22 @@ Then set branch protection on `main` (either via `gh api` or the
 ## Verify
 
 ```bash
-# should be rejected
-echo 'kubectl delete ns kube-system' >> /tmp/demo.sh
-git add /tmp/demo.sh && git commit -m "feat: trip the destructive-pattern guard"
-# expect: ✗ BLOCKED: Destructive pattern in /tmp/demo.sh
+# Should reject this commit
+echo 'kubectl delete ns kube-system' > bad.sh
+git add bad.sh
+git commit -m "feat: trigger the destructive-pattern guard"
+# expect: x BLOCKED: Destructive pattern in bad.sh
+git rm -q -f bad.sh
 ```
+
+## The pre-commit framework
+
+`install-hooks.sh` points `core.hooksPath` at `.githooks/`, and git runs hooks
+from that directory only. `pre-commit install` refuses to run while
+`core.hooksPath` is set, so the checks in `.pre-commit-config.yaml` do not run
+on each commit. Run them on your staged files with `pre-commit run`, on a branch:
+the `no-commit-to-branch` check fails on `main`. With `--all-files`, shellcheck
+and yamllint also report style findings in the kit's own scripts and workflows.
 
 ## What each hook catches
 

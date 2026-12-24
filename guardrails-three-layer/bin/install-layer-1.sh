@@ -42,7 +42,10 @@ Remaining server-side steps (required - client hooks can be bypassed with --no-v
      (see START_HERE.md minute 20-25)
      or use the Terraform in layer-1-git-ci/terraform/branch-protection.tf
 
-  2) Commit and push the .githooks, .pre-commit-config.yaml, and .github/ additions.
+  2) Commit and push what was copied:
+       git add .githooks .pre-commit-config.yaml scripts/install-hooks.sh .github
+       git commit -m "security: add Layer 1 git hooks and workflows"
+       git push
 
   3) Open a PR to observe the required status checks running.
 

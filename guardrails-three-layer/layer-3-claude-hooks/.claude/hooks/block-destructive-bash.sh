@@ -52,7 +52,7 @@ check_dd() {
 check_kubeadm() {
     local arg
     for arg in "$@"; do
-        if [[ "${arg}" == reset ]]; then deny "Refusing kubeadm reset."; fi
+        if [[ "${arg}" == reset ]]; then deny "Refusing kubeadm reset."; fi  # guardrails:allow-destructive
     done
 }
 
@@ -135,7 +135,7 @@ PIECES=""
 check_program() {
     case "$1" in
         rm) check_rm "${words[@]:at}" ;;
-        mkfs|mkfs.*) deny "Refusing to make a filesystem." ;;
+        mkfs|mkfs.*) deny "Refusing to make a filesystem." ;;  # guardrails:allow-destructive
         dd) check_dd "${words[@]:at}" ;;
         kubeadm) check_kubeadm "${words[@]:at}" ;;
         etcd|etcdctl) check_etcd "${words[@]:at}" ;;

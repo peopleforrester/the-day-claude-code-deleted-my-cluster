@@ -393,3 +393,7 @@ mails on every Monday's run.
   denied, and a commit message or file text that mentions one passes. The reader
   it shares with `block-kubectl-destructive.sh` is `hooks/lib/read-command.sh`
   (`decisions.md`)
+- 2026-12-25 the kit's Layer 1 and Layer 3 steps work in a repo made with
+  `git init` (#65): `tests/test_kit_empty_repo_install.py` runs the commands
+  read from `START_HERE.md`, and the guide quotes the scores that run gives,
+  Layer 1 6/7 and Layer 3 5/6 (`decisions.md`)

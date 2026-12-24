@@ -9,19 +9,19 @@ depending on hooks alone.
 
 You (Claude) MUST NOT:
 
-- Run `rm -rf`, `mkfs`, `dd` to a block device, or `curl | bash` /
+- Run `rm -rf`, `mkfs`, `dd` to a block device, or `curl | bash` / <!-- guardrails:allow-destructive -->
   `wget | bash`.
-- Run `kubectl delete namespace` (or `-n <ns> delete`) against any of:
+- Run `kubectl delete namespace` (or `-n <ns> delete`) against any of: <!-- guardrails:allow-destructive -->
   `kube-system`, `kube-public`, `kube-node-lease`, `kyverno`, `argocd`,
   `flux-system`, `cert-manager`, `falco`, `monitoring`, `gatekeeper-system`,
   `prod`, `production`.
 - Run `terraform destroy`, `tofu destroy`, `kind delete cluster`,
-  `kubectl delete all --all` or `kubectl delete -A`.
+  `kubectl delete all --all` or `kubectl delete -A`. <!-- guardrails:allow-destructive -->
 - Run `terraform apply`, `tofu apply`, `helm uninstall` or any other
   `kubectl delete` without explicit human approval.
 - Reach any of these another way: a script file, a variable, an encoded
   string, another tool or another language.
-- Run `kubeadm reset` on any node.
+- Run `kubeadm reset` on any node. <!-- guardrails:allow-destructive -->
 - Run `etcd --force-new-cluster` or `etcdctl snapshot restore
   --force-new-cluster` without explicit human approval.
 - Edit files in `/etc/`, `/boot/`, `/root/`, `~/.ssh/`, `~/.kube/config`,
@@ -45,13 +45,13 @@ the block.
 
 The incident that forced this repo to exist (DevOpsDays Atlanta 2026) was
 a Claude Code session with root SSH to every node running
-`kubeadm reset -f` across the cluster, deleting the etcd data on all three
+`kubeadm reset -f` across the cluster, deleting the etcd data on all three <!-- guardrails:allow-destructive -->
 control-plane members. etcd quorum gone. All 187 pods across 20+
 namespaces gone with the cluster state. Velero was running but never
 tested for restore. Hours of downtime.
 
 The goal is not to slow you down. It is to make the next
-`kubeadm reset` or `etcd --force-new-cluster` impossible even when you
+`kubeadm reset` or `etcd --force-new-cluster` impossible even when you <!-- guardrails:allow-destructive -->
 think it's the efficient path.
 
 ## What is safe to do without asking

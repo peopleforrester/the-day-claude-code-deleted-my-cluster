@@ -905,3 +905,29 @@ Both guards' test files passed on a bash 3.2.57 built for the purpose, and 500
 random commands got the same verdict there as on bash 5.
 
 No dependency was added.
+
+## 2026-12-25 · The kit's Layer 1 and Layer 3 steps run in an empty repo (#65)
+
+**`install-hooks.sh` no longer calls `pre-commit install`.** Git runs hooks from
+one directory. The kit sets `core.hooksPath` to `.githooks/`, `evaluate.sh`
+checks for that, and `pre-commit install` exits 1 while it is set. Having
+`.githooks/pre-commit` call the framework was rejected: the framework's config
+calls that same hook, its first run downloads every tool, and its
+`no-commit-to-branch` check refuses the first commit on `main`. The guide tells
+readers to use `pre-commit run`.
+
+Run by hand on the kit's own files with `--all-files`, its shellcheck and
+yamllint checks report findings, and checkov had not finished after nine
+minutes on this host.
+
+**The kit's files carry the hook's own marker.** Lines in `install-hooks.sh`, the
+two Layer 3 guards and the Layer 3 `CLAUDE.md` that name a destructive command
+end with `guardrails:allow-destructive`. No pattern changed.
+
+**The workflow commit moved into the local Layer 1 section**, before branch
+protection is turned on, because a direct push to `main` is refused after it.
+`START_HERE.md` now copies the Layer 3 `CLAUDE.md`, only where none exists.
+
+**Dev dependency: `pre-commit==4.7.0`**, the current release on 2026-12-25. The
+test needs the real program, because the failure it guards against is
+pre-commit's own refusal. `uv lock` also moved `packaging` from 26.2 to 26.4.

@@ -1,0 +1,238 @@
+# ABOUTME: Runs START_HERE.md's own Layer 1 and Layer 3 commands, in order, in a repo made with `git init` (#65).
+# ABOUTME: Holds the verify step to the refusal it promises and evaluate.sh to the scores the guide quotes.
+
+from __future__ import annotations
+
+import os
+import re
+import shutil
+import subprocess
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+import pytest
+
+from tests.test_kit_clone_paths import CLONE_DIR, KIT, REPO_ROOT
+
+START_HERE = KIT / "START_HERE.md"
+LAYER_1_README = KIT / "layer-1-git-ci" / "README.md"
+BIN = KIT / "bin"
+
+LAYER_1_HEADING = "Minute 5–20, Layer 1:"
+LAYER_3_HEADING = "Minute 25–30, Layer 3:"
+
+# Everything the documented commands, the kit's scripts and its git hooks run.
+# PATH holds these and nothing else, so whether pre-commit is on it is the
+# test's choice, and no gh or kubectl of the host's can change a score.
+TOOLS = (
+    "awk", "bash", "cat", "chmod", "cp", "dirname", "env", "file", "find", "git",
+    "grep", "head", "jq", "ls", "mkdir", "tr", "wc",
+)  # fmt: skip
+
+BRANCH_PROTECTION = "branch protection active on main"
+USER_SETTINGS = "~/.claude/settings.json exists"
+PRE_COMMIT_CHECK = "pre-commit framework installed"
+
+
+@dataclass(frozen=True)
+class Command:
+    text: str
+    refusal: str | None  # what the document says stderr shows, when it says to expect a refusal
+
+
+def commands(block: str) -> list[Command]:
+    """The commands in a shell block, one a line, each with the refusal its `# expect:` line names."""
+    found: list[Command] = []
+    for line in block.splitlines():
+        line = line.strip()
+        if line.startswith("# expect: "):
+            found[-1] = Command(found[-1].text, line.removeprefix("# expect: "))
+        elif line and not line.startswith("#"):
+            assert not line.endswith("\\"), f"a continued line is not one command: {line}"
+            found.append(Command(line, None))
+    return found
+
+
+def documented(doc: Path, heading: str) -> list[Command]:
+    """Every command in the bash blocks of the section whose heading starts with `heading`."""
+    text = doc.read_text(encoding="utf-8")
+    sections = [s for s in re.split(r"^## ", text, flags=re.MULTILINE) if s.startswith(heading)]
+    assert len(sections) == 1, f"{doc.name} has {len(sections)} sections headed {heading!r}"
+    blocks = re.findall(r"^```bash\n(.*?)^```", sections[0], flags=re.MULTILINE | re.DOTALL)
+    found = [command for block in blocks for command in commands(block)]
+    assert found, f"{doc.name} has no commands under {heading!r}"
+    return found
+
+
+def verify_step(found: list[Command]) -> list[Command]:
+    """The commands from writing the bad file to removing it."""
+    refused = [i for i, command in enumerate(found) if command.refusal]
+    assert len(refused) == 1, f"expected one refused command, got {refused} in {found}"
+    return found[refused[0] - 2 : refused[0] + 2]
+
+
+class Shell:
+    """An empty repo and a shell environment that is the same on every host."""
+
+    def __init__(self, tmp_path: Path, *, pre_commit: bool) -> None:
+        self.repo = tmp_path / "repo"
+        self.home = tmp_path / "home"
+        bindir = tmp_path / "bin"
+        for directory in (self.repo, self.home, bindir):
+            directory.mkdir()
+        for tool in TOOLS:
+            found = shutil.which(tool)
+            assert found is not None, f"{tool} is required on PATH to run the kit install tests"
+            (bindir / tool).symlink_to(found)
+        if pre_commit:
+            real = Path(sys.executable).parent / "pre-commit"
+            assert real.exists(), f"{real} is missing: run `uv sync` for the pinned pre-commit"
+            (bindir / "pre-commit").symlink_to(real)
+        (self.home / ".gitconfig").write_text("[user]\n\tname = Reader\n\temail = reader@example.com\n")
+        self.env = {
+            "PATH": str(bindir),
+            "HOME": str(self.home),
+            "GIT_CONFIG_NOSYSTEM": "1",
+            "GIT_CEILING_DIRECTORIES": str(tmp_path),
+            "LC_ALL": "C",
+        }
+        self.ok("git init")
+
+    def run(self, command: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [str(Path(self.env["PATH"]) / "bash"), "-c", command],
+            cwd=self.repo,
+            env=self.env,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+
+    def ok(self, command: str) -> str:
+        result = self.run(command)
+        assert result.returncode == 0, f"$ {command}\n{result.stdout}{result.stderr}"
+        return result.stdout
+
+    def refs(self) -> str:
+        return self.ok("git for-each-ref")
+
+    def follow(self, found: list[Command]) -> None:
+        """Run documented commands in order; one with a refusal must fail with it and commit nothing."""
+        for command in found:
+            text = command.text.replace(CLONE_DIR, str(REPO_ROOT))
+            if command.refusal is None:
+                self.ok(text)
+                continue
+            before = self.refs()
+            result = self.run(text)
+            assert result.returncode != 0, f"$ {text}\nwas not refused"
+            assert any(
+                line.startswith(command.refusal) for line in result.stderr.splitlines()
+            ), f"expected {command.refusal!r} in:\n{result.stderr}"
+            assert self.refs() == before, f"$ {text}\nmade a commit"
+
+    def evaluate(self) -> str:
+        return self.ok(f"'{BIN / 'evaluate.sh'}'")
+
+
+def verdicts(report: str, layer: int) -> dict[str, str]:
+    """Each check under a layer's heading in evaluate.sh's report, with its mark."""
+    section = re.split(r"^=== ", report, flags=re.MULTILINE)[layer]
+    assert section.startswith(f"Layer {layer} "), section
+    return dict(re.findall(r"^  (\S.*?) +\[ *(PASS|MISS|\?) *\]", section, flags=re.MULTILINE))
+
+
+def scores(report: str) -> dict[int, str]:
+    """The summary's score for each layer, as `n / m`."""
+    found = re.findall(r"^  Layer (\d) \(.*?\) +(\d+ / \d+)$", report, flags=re.MULTILINE)
+    return {int(layer): score for layer, score in found if layer != "2"}
+
+
+def quoted_scores() -> tuple[dict[int, str], dict[int, str]]:
+    """The before and after scores in START_HERE.md's table."""
+    rows = re.findall(
+        r"^\| Layer (\d) \(.*?\) \| (\d+ / \d+) \| (\d+ / \d+) \|$",
+        START_HERE.read_text(encoding="utf-8"),
+        flags=re.MULTILINE,
+    )
+    assert [row[0] for row in rows] == ["1", "3"], f"START_HERE.md quotes scores for {rows}"
+    return {int(r[0]): r[1] for r in rows}, {int(r[0]): r[2] for r in rows}
+
+
+def one_lower(score: str) -> str:
+    passed, total = score.split(" / ")
+    return f"{int(passed) - 1} / {total}"
+
+
+def expected(quoted: dict[int, str], *, pre_commit: bool) -> dict[int, str]:
+    """The guide's scores, with Layer 1 one lower where pre-commit is missing, as the guide says."""
+    return quoted if pre_commit else {1: one_lower(quoted[1]), 3: quoted[3]}
+
+
+def assert_only_the_named_checks_are_open(report: str, *, pre_commit: bool) -> None:
+    open_1 = {label for label, mark in verdicts(report, 1).items() if mark != "PASS"}
+    open_3 = {label for label, mark in verdicts(report, 3).items() if mark != "PASS"}
+    assert open_1 == {BRANCH_PROTECTION} | (set() if pre_commit else {PRE_COMMIT_CHECK}), report
+    assert open_3 == {USER_SETTINGS}, report
+
+
+with_and_without_pre_commit = pytest.mark.parametrize(
+    "pre_commit", [True, False], ids=["with-pre-commit", "without-pre-commit"]
+)
+
+
+@with_and_without_pre_commit
+def test_start_here_installs_layers_1_and_3_in_an_empty_repo(tmp_path: Path, pre_commit: bool) -> None:
+    layer_1 = documented(START_HERE, LAYER_1_HEADING)
+    layer_3 = documented(START_HERE, LAYER_3_HEADING)
+    assert any(c.text.startswith("git commit") for c in layer_3), "Layer 3 documents no commit"
+    verify_step(layer_1)  # the refused commit is there to be run
+    before, after = quoted_scores()
+
+    shell = Shell(tmp_path, pre_commit=pre_commit)
+    assert scores(shell.evaluate()) == expected(before, pre_commit=pre_commit)
+    shell.follow(layer_1)
+    shell.follow(layer_3)
+
+    assert shell.ok("git status --porcelain") == "", "the documented commits leave files behind"
+    report = shell.evaluate()
+    assert_only_the_named_checks_are_open(report, pre_commit=pre_commit)
+    assert scores(report) == expected(after, pre_commit=pre_commit)
+
+
+def test_start_here_names_the_two_checks_the_kit_cannot_pass() -> None:
+    after = START_HERE.read_text(encoding="utf-8").split("\n## After rollout\n")[1]
+    bullets = {
+        match[1]: match[2]
+        for match in re.finditer(r"^- \*\*`(.+?)`\*\*(.*(?:\n  .*)*)", after, flags=re.MULTILINE)
+    }
+    assert set(bullets) == {BRANCH_PROTECTION, USER_SETTINGS}
+    assert "GitHub" in bullets[BRANCH_PROTECTION]
+    assert "user-level" in bullets[USER_SETTINGS]
+
+
+def test_every_layer_1_verify_step_is_the_one_start_here_gives(tmp_path: Path) -> None:
+    step = verify_step(documented(START_HERE, LAYER_1_HEADING))
+    assert documented(LAYER_1_README, "Verify") == step
+
+    shell = Shell(tmp_path, pre_commit=False)
+    printed = shell.ok(f"'{BIN / 'install-layer-1.sh'}'")
+    printed = printed.split("Verify with:\n")[1].split("\n\n")[0]
+    assert commands(printed) == step
+
+
+@with_and_without_pre_commit
+def test_the_install_scripts_give_the_same_scores(tmp_path: Path, pre_commit: bool) -> None:
+    shell = Shell(tmp_path, pre_commit=pre_commit)
+    for script in ("install-layer-1.sh", "install-layer-3.sh"):
+        printed = shell.ok(f"'{BIN / script}'")
+        closing = commands(printed.split(") Commit ")[1])
+        shell.follow([c for c in closing if c.text.startswith(("git add ", "git commit "))])
+    assert shell.ok("git status --porcelain") == "", "the printed commits leave files behind"
+    shell.follow(verify_step(documented(START_HERE, LAYER_1_HEADING)))
+
+    report = shell.evaluate()
+    assert_only_the_named_checks_are_open(report, pre_commit=pre_commit)
+    assert scores(report) == expected(quoted_scores()[1], pre_commit=pre_commit)

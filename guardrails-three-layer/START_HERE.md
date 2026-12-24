@@ -33,6 +33,7 @@ Write down your score. You will run this again at the end.
 Copy the client-side hooks into your repo and activate them:
 
 ```bash
+mkdir -p ./scripts
 cp -r /tmp/three-layers/guardrails-three-layer/layer-1-git-ci/.githooks ./.githooks
 cp    /tmp/three-layers/guardrails-three-layer/layer-1-git-ci/.pre-commit-config.yaml ./.pre-commit-config.yaml
 cp    /tmp/three-layers/guardrails-three-layer/layer-1-git-ci/scripts/install-hooks.sh ./scripts/install-hooks.sh
@@ -40,14 +41,21 @@ chmod +x ./.githooks/* ./scripts/install-hooks.sh
 ./scripts/install-hooks.sh
 ```
 
+The script points git's `core.hooksPath` at `.githooks/`, so hooks you had in
+`.git/hooks/` no longer run. It does not call `pre-commit install`, which exits
+with an error under that setting. Run the framework's checks on your staged
+files with `pre-commit run`. Use a branch, because the `no-commit-to-branch`
+check fails on `main`.
+
 Verify:
 
 ```bash
 # Should reject this commit
-echo 'kubectl delete ns kube-system' > /tmp/bad.sh
-git add /tmp/bad.sh 2>/dev/null || git -C . add -f /tmp/bad.sh
+echo 'kubectl delete ns kube-system' > bad.sh
+git add bad.sh
 git commit -m "feat: trigger the destructive-pattern guard"
-# expect: ✗ BLOCKED: Destructive pattern in /tmp/bad.sh
+# expect: x BLOCKED: Destructive pattern in bad.sh
+git rm -q -f bad.sh
 ```
 
 Commit the hooks to your repo:
@@ -57,13 +65,29 @@ git add .githooks .pre-commit-config.yaml scripts/install-hooks.sh
 git commit -m "security: add Layer 1 git hooks (three-layers)"
 ```
 
+Copy and commit the GitHub Actions workflows.
+
+```bash
+mkdir -p ./.github/workflows
+cp -r /tmp/three-layers/guardrails-three-layer/layer-1-git-ci/.github/workflows/* ./.github/workflows/
+git add .github/workflows
+git commit -m "ci: add Layer 1 security-scan + policy-check workflows"
+```
+
 Layer 1 local is green.
 
 ---
 
 ## Minute 20–25: Layer 1 server-side (GitHub branch protection)
 
-Pick **one** path.
+This part needs admin rights on a GitHub repo. Push the two commits before you
+protect `main`, because protection refuses a direct push.
+
+```bash
+git push
+```
+
+Then pick **one** path.
 
 **Path A, gh CLI (no IaC):**
 
@@ -87,18 +111,10 @@ gh api -X PUT "repos/$REPO/branches/main/protection" \
 **Path B, Terraform:**
 
 ```bash
+mkdir -p ./terraform
 cp /tmp/three-layers/guardrails-three-layer/layer-1-git-ci/terraform/branch-protection.tf ./terraform/
 # edit the repository name at the top, then:
-cd terraform && terraform init && terraform apply
-```
-
-Then copy the GitHub Actions workflows:
-
-```bash
-cp -r /tmp/three-layers/guardrails-three-layer/layer-1-git-ci/.github/workflows/* ./.github/workflows/
-git add .github/workflows
-git commit -m "ci: add Layer 1 security-scan + policy-check workflows"
-git push
+(cd terraform && terraform init && terraform apply)
 ```
 
 Open a PR and watch the checks run. `--no-verify` can no longer ship.
@@ -109,12 +125,19 @@ Layer 1 is done.
 
 ## Minute 25–30, Layer 3: Claude Code hooks
 
-The fast win for anyone using Claude Code locally:
+The fast win for anyone using Claude Code locally. The guards read their input
+with `jq` and block every Bash call without it, so install `jq` first.
 
 ```bash
 cp -r /tmp/three-layers/guardrails-three-layer/layer-3-claude-hooks/.claude ./.claude
 chmod +x ./.claude/hooks/*.sh
+test -e ./CLAUDE.md || cp /tmp/three-layers/guardrails-three-layer/layer-3-claude-hooks/CLAUDE.md ./CLAUDE.md
 ```
+
+If you already have a `CLAUDE.md`, the last line leaves it alone. Add the
+"Destructive operations policy" section from the kit's copy to yours. If you
+already have a `.claude/` directory, skip the first line and merge the kit's
+`settings.json` and `hooks/` into it by hand.
 
 Test:
 
@@ -127,12 +150,12 @@ Test:
 Commit the hooks so every developer on the team inherits them:
 
 ```bash
-git add .claude
+git add .claude CLAUDE.md
 git commit -m "security: add Layer 3 Claude Code hooks (three-layers)"
-git push
 ```
 
-Done. Re-run `evaluate.sh`, score should have jumped.
+If the branch protection above is on, push this commit on a branch and open a
+pull request. Done. Re-run `evaluate.sh`, score should have jumped.
 
 ---
 
@@ -179,8 +202,24 @@ Full Layer 2 guidance: [layer-2-kubernetes/README.md](./layer-2-kubernetes/READM
 ## After rollout
 
 Re-run `/tmp/three-layers/guardrails-three-layer/bin/evaluate.sh` from your
-repo. If you started at 3/15 and you finish this playbook at 11/15, you did
-the work.
+repo. The table has the scores from running the commands above in a repo made
+with `git init`, with `pre-commit` and `jq` installed.
+
+| | Before | After |
+|---|---|---|
+| Layer 1 (Git + CI) | 2 / 7 | 6 / 7 |
+| Layer 3 (Claude Code) | 0 / 6 | 5 / 6 |
+
+Without `pre-commit` on your `PATH`, both Layer 1 scores are one lower. Two
+checks were still open at the end, and copying files cannot pass either:
+
+- **`branch protection active on main`** needs a repo on GitHub with the
+  server-side step done, and `gh` signed in to read it.
+- **`~/.claude/settings.json exists`** looks for your own user-level Claude Code
+  settings. The kit installs project files and leaves that one to you.
+
+The Layer 2 score, and so the total, depends on whether `kubectl` reaches a
+cluster.
 
 **If your AI agent ever types `etcd --force-new-cluster` from now on: at
 least four different layers say no before the command runs.** That is the
