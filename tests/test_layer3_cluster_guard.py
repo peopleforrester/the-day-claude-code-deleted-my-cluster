@@ -273,7 +273,7 @@ def test_auto_allow_still_covers_plain_reads(command: str) -> None:
 
 @pytest.mark.parametrize("stdin", ["", "not json", "[]"], ids=["empty", "not-json", "array"])
 def test_guard_blocks_when_it_cannot_read_its_input(stdin: str) -> None:
-    """Any exit but 0 and 2 lets the call through, so a guard that cannot judge must exit 2."""
+    """Claude Code runs the command on any status but 0 and 2, so an unreadable input returns 2."""
     result = subprocess.run(
         [BASH, str(GUARD)], input=stdin, capture_output=True, text=True, timeout=30
     )
