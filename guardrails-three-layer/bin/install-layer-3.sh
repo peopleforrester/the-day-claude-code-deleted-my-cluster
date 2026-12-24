@@ -46,6 +46,7 @@ Verify:
   2) Ask Claude to run one of:
        rm -rf /var/lib/etcd
        kubectl delete ns kube-system
+       terraform destroy
        kubeadm reset
 
      Each should be denied at PreToolUse with a clear reason.

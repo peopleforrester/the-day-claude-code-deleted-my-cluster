@@ -345,13 +345,13 @@ For `PreToolUse`, the canonical decision shape is:
 }
 ```
 
-`permissionDecision` is documented as `allow` or `deny`. An earlier version
-of this page also listed `ask` and `defer`, with a precedence of
-`deny > defer > ask > allow` across parallel hooks. **Neither the extra
-values nor the precedence rule appear in the published hook reference as of
-2026-09-10**, so treat them as unverified and do not build on them. What the
-reference does say is that all matching hooks run in parallel, and that the
-same handler defined in more than one settings file runs once.
+`permissionDecision` takes `allow`, `deny`, `ask` or `defer`. All matching hooks
+run in parallel, and when they disagree the order is
+`deny > defer > ask > allow`. `ask` opens the permission prompt. `defer` is for
+programs that drive `claude -p`. A `deny` holds in every permission mode,
+`bypassPermissions` included; the reference makes no such promise for `ask`.
+Checked against the published hook reference on 2026-12-24. The same handler
+defined in more than one settings file runs once.
 
 ### Matcher patterns
 

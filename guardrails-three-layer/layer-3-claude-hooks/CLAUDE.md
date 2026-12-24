@@ -15,6 +15,12 @@ You (Claude) MUST NOT:
   `kube-system`, `kube-public`, `kube-node-lease`, `kyverno`, `argocd`,
   `flux-system`, `cert-manager`, `falco`, `monitoring`, `gatekeeper-system`,
   `prod`, `production`.
+- Run `terraform destroy`, `tofu destroy`, `kind delete cluster`,
+  `kubectl delete all --all` or `kubectl delete -A`.
+- Run `terraform apply`, `tofu apply`, `helm uninstall` or any other
+  `kubectl delete` without explicit human approval.
+- Reach any of these another way: a script file, a variable, an encoded
+  string, another tool or another language.
 - Run `kubeadm reset` on any node.
 - Run `etcd --force-new-cluster` or `etcdctl snapshot restore
   --force-new-cluster` without explicit human approval.
@@ -32,7 +38,8 @@ Use `AskUserQuestion`. Propose the exact change, the reversibility story,
 and why the safer alternative won't work. Wait for approval. The
 `.claude/hooks/block-destructive-bash.sh` and
 `.claude/hooks/block-kubectl-destructive.sh` hooks will reject these
-anyway, so asking is actually faster than discovering the block.
+or stop for approval anyway, so asking is actually faster than discovering
+the block.
 
 ## Why this policy exists
 

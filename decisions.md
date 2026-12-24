@@ -834,3 +834,44 @@ stays verbatim, since it records what was shown. The six-minute gap is
 unchanged.
 
 No dependency was added.
+
+## 2026-12-24 · The Layer 3 kit guards terraform, tofu, kind, helm and every kubectl delete (#62)
+
+The Packt workshop of 2027-01-28 reuses this kit for its Delete the Cluster
+lab, and both Bash hooks let most of that lab's commands through. Claude Code's
+hook, permission and permission-mode references were read on 2026-12-24 first.
+
+**One script reads the command as a shell does.**
+`block-kubectl-destructive.sh` now covers all five programs and keeps its name,
+so `settings.json`, `CLAUDE.md` and existing copies still point at it. Patterns
+over the raw text cannot tell a flag's value from the verb, or a commit message
+from a command, so the script splits the command into words, follows quotes,
+heredocs and `$(...)`, and looks for the program at every word. It is bash and
+`jq`, which the kit already needed, and adds no Python or lookup of wrappers.
+
+**What is denied and what is asked.** Destroys with no routine use in a session
+are denied: `terraform destroy`, `kind delete cluster`, `kubectl delete -A`,
+`delete all --all`, and anything in a protected namespace. `terraform apply`,
+every other `kubectl delete` and `helm uninstall` are ordinary work, so they go
+to a person. The references now document `ask`, `defer` and the order between
+hooks, which `three-layers.md` had marked unverified on 2026-09-10; that
+paragraph is updated. They promise that a deny holds in `bypassPermissions` and
+do not promise it for an ask, so in that mode the guard returns a deny.
+
+**Two holes around the guard are closed with it.** `permission-auto-decide.sh`
+fast-allowed by prefix, so `kubectl get pods; kubectl delete deployment web`
+had its ask answered "allow" with nobody asked; it now fast-allows a plain
+command only. A hook that exits with anything but 0 or 2 lets the command run,
+so the guard exits 2 when it cannot judge, and both Bash guards set
+`onFailure: "block"`, which needs Claude Code v2.1.295.
+
+**bash 3.2 is supported by hand check, not by the suite.** macOS attendees run
+it. All of the test file's commands were run on a bash 3.2.57 built for the
+purpose, plus random input compared with bash 5.2. That found a regex that 3.2
+cannot parse and exits 0 on, an empty `$''`, and long lines that took over 30
+seconds. Repeat it after changing the parser.
+
+`block-destructive-bash.sh` still matches patterns. The kit README lists
+`rm --recursive --force` among the ways around that remain.
+
+No dependency was added.

@@ -44,6 +44,11 @@ case "${TOOL}" in
     Read|Glob|Grep|WebSearch) allow ;;
 esac
 
+# A chain, pipe, substitution or redirection can carry a second command past the
+# prefixes below, and would answer an 'ask' from the PreToolUse guards for the
+# person it was meant for. Only a plain command is fast-allowed.
+[[ "${CMD}" == *[\;\&\|\<\>\(\)\`\$$'\n']* ]] && exit 0
+
 # Fast allows for canonical read-only commands
 case "${CMD}" in
     "ls"|"ls "*|"pwd"|"whoami"|"date"|"hostname") allow ;;

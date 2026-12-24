@@ -382,3 +382,9 @@ mails on every Monday's run.
   `incident/PRESENTATION-EXTRACT.md` give the same UTC times, with EDT beside
   them, and the extract's stage timeline matches the analysis (#61,
   `decisions.md`)
+- 2026-12-24 the Layer 3 kit denies or asks on `terraform` and `tofu` apply and
+  destroy, `kind delete cluster`, every `kubectl delete` and `helm uninstall`,
+  with any flag before the verb (#62, for the 2027-01-28 Packt workshop's
+  Delete the Cluster lab). The kit README lists what is blocked and the ways
+  around that remain, and `tests/test_layer3_cluster_guard.py` runs both lists
+  through the hooks (`decisions.md`)
