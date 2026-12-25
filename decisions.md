@@ -1244,3 +1244,22 @@ cluster whatever happened, so on a runner nothing else would say why.
 `.github/` joins the paths under `LICENSE-CODE`, as every code path has since #54.
 
 No dependency was added.
+
+## 2026-12-25 · The kit's other two documents claim what each layer does (#76)
+
+This carries the #71 entry's correction of `START_HERE.md` to the rest of the kit.
+
+**`three-layers.md` closes on Layers 1 and 3.** Layer 3 denies the Claude Code call
+to `kubeadm reset`, and Layer 1 refuses a commit with it on a staged line. It had
+said at least four layers refuse the command, and the kit has three.
+
+**The kit README names all three layers and gives each its own verb.** Its paragraph
+is about the three-layer design, so leaving Layer 2 out would hide what Falco is
+for. It says Layer 2 raises an alert once the process has started.
+
+**One test covers each claim.** Both run Layers 1 and 3 against the command the text
+names. What the README says of Layer 2 rests on the Falco rules' `spawned_process`
+condition. `e2e_rootful/` is the suite that checks the `kubeadm reset` alert, and
+its first pass is still open (#75).
+
+No dependency was added.

@@ -477,7 +477,7 @@ this repo wasn't caused by a malicious agent: it was caused by a helpful
 agent with too much trust and too few guardrails. You cannot make the
 agent smarter, but you can make the environment around it dumber:
 deterministic, bounded, and unforgiving of mistakes. That is the whole
-job. Every line of code in this repo exists so that the next time an AI
-coding agent decides `kubeadm reset` is a reasonable solution to a
-problem, at least four different layers say no before the command ever
-runs.
+job. With the kit installed in a repo, the next time Claude Code decides
+`kubeadm reset` is a reasonable solution to a problem there, Layer 3 denies
+the call before the command runs. If the command is on a staged line,
+Layer 1 refuses the commit.

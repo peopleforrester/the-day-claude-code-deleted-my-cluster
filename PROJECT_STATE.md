@@ -452,3 +452,6 @@ mails on every Monday's run.
   the push of that change to `staging`. When a check on Falco fails, the live suites
   now print its pods and its log, because the cluster is deleted with them
   (`decisions.md`)
+- 2026-12-25 `three-layers.md` closes by naming Layers 1 and 3, the two a test
+  shows refusing `kubeadm reset`, and the kit README's incident section says Layer 2
+  raises an alert once the process has started (#76, `decisions.md`)

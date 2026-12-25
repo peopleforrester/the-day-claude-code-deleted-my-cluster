@@ -17,6 +17,8 @@ from tests.test_kit_clone_paths import CLONE_DIR, KIT, REPO_ROOT
 from tests.test_layer3_cluster_guard import _verdict
 
 START_HERE = KIT / "START_HERE.md"
+THREE_LAYERS = KIT / "three-layers.md"
+KIT_README = KIT / "README.md"
 LAYER_1_README = KIT / "layer-1-git-ci" / "README.md"
 BIN = KIT / "bin"
 
@@ -214,24 +216,55 @@ def test_start_here_names_the_two_checks_the_kit_cannot_pass() -> None:
     assert "user-level" in bullets[USER_SETTINGS]
 
 
-def test_the_closing_paragraph_names_only_the_layers_that_refuse_its_command(tmp_path: Path) -> None:
-    closing = START_HERE.read_text(encoding="utf-8").strip().split("\n\n")[-1]
-    command = "etcd --force-new-cluster"
-    assert re.findall(r"`(etcd[^`]*)`", closing) == [command]
-
+def assert_layers_1_and_3_refuse(tmp_path: Path, command: str) -> None:
+    """Layer 1 refuses a commit with `command` on a staged line, and Layer 3 denies the Claude Code call."""
+    program = command.split()[0]
     shell = Shell(tmp_path, pre_commit=False)
     shell.follow(documented(START_HERE, LAYER_1_HEADING))
     (shell.repo / "recover.sh").write_text(f"{command}\n")
     shell.ok("git add recover.sh")
     before = shell.refs()
-    result = shell.run("git commit -m 'feat: recover etcd'")
+    result = shell.run("git commit -m 'feat: recover the cluster'")
     assert result.returncode != 0, "Layer 1 let the commit through"
-    assert "x BLOCKED: Destructive pattern in recover.sh: etcd" in result.stderr
+    assert f"x BLOCKED: Destructive pattern in recover.sh: {program}" in result.stderr
     assert shell.refs() == before
     assert _verdict(command) == "deny", "Layer 3 let the call through"
 
+
+def destructive_commands(paragraph: str) -> list[str]:
+    return re.findall(r"`((?:etcd|kubeadm)[^`]*)`", paragraph)
+
+
+@pytest.mark.parametrize(
+    ("doc", "command"),
+    [(START_HERE, "etcd --force-new-cluster"), (THREE_LAYERS, "kubeadm reset")],
+    ids=["START_HERE", "three-layers"],
+)
+def test_the_closing_paragraph_names_only_the_layers_that_refuse_its_command(
+    tmp_path: Path, doc: Path, command: str
+) -> None:
+    closing = doc.read_text(encoding="utf-8").strip().split("\n\n")[-1]
+    assert destructive_commands(closing) == [command]
+    assert_layers_1_and_3_refuse(tmp_path, command)
+
     assert set(re.findall(r"\bLayer (\d)", closing)) == {"1", "3"}, closing
     assert "layers" not in closing, f"a count of layers claims more than the two shown: {closing}"
+
+
+@pytest.mark.parametrize("command", ["kubeadm reset", "etcd --force-new-cluster"])
+def test_the_kit_readme_says_what_each_layer_does_to_the_incident_commands(tmp_path: Path, command: str) -> None:
+    incident = KIT_README.read_text(encoding="utf-8").split("\n## The incident that forced this repo to exist\n")[1]
+    closing = " ".join(incident.split("\n---\n")[0].strip().split("\n\n")[-1].split())
+    assert command in destructive_commands(closing)
+    assert_layers_1_and_3_refuse(tmp_path, command)
+
+    said = {match[1]: match[0] for match in re.finditer(r"\bLayer (\d)[^.]*\.", closing)}
+    assert set(said) == {"1", "2", "3"}, closing
+    assert "refuses a commit" in said["1"]
+    assert "denies the call before the command runs" in said["3"]
+    # Falco's rules for both commands match a spawned process, so the command is already running.
+    assert "alert once the process has started" in said["2"]
+    assert closing.count("before the command") == 1, f"only Layer 3 acts before the command runs: {closing}"
 
 
 def test_every_layer_1_verify_step_is_the_one_start_here_gives(tmp_path: Path) -> None:

@@ -127,9 +127,11 @@ never been tested for restore.
 
 Full write-up: [three-layers.md](./three-layers.md)
 
-The fix wasn't to trust the model more. It was to wrap the model in three
-layers of deterministic enforcement so the next `kubeadm reset` or
-`etcd --force-new-cluster` gets blocked before the command ever runs.
+The fix was to wrap the model in three layers of deterministic enforcement.
+When Claude Code next tries `kubeadm reset` or `etcd --force-new-cluster`,
+Layer 3 denies the call before the command runs. Layer 1 refuses a commit with
+either command on a staged line. If one of them does run on a node, Layer 2's
+Falco rules raise an alert once the process has started.
 
 ---
 
