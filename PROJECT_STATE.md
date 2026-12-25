@@ -482,3 +482,5 @@ mails on every Monday's run.
   chart mounts it that way (`decisions.md`)
 - 2026-12-25 the kit's `evaluate.sh` passes branch protection set by a ruleset, which
   Path B uses, as well as Path A's classic protection (#82, `decisions.md`)
+- 2026-12-25 the kit's `install-layer-1.sh` prints the commit and push before branch
+  protection, the order `START_HERE.md` gives, and a test holds the two together (#83)

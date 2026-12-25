@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 from dataclasses import dataclass
+from itertools import groupby
 from pathlib import Path
 
 import pytest
@@ -36,6 +37,15 @@ TOOLS = (
 BRANCH_PROTECTION = "branch protection active on main"
 USER_SETTINGS = "~/.claude/settings.json exists"
 PRE_COMMIT_CHECK = "pre-commit framework installed"
+
+# What each step of the Layer 1 rollout looks like, in START_HERE.md and in what install-layer-1.sh prints.
+ROLLOUT_STEP = re.compile(
+    r"""^\s*(?P<commit>git\ commit\ -m\ "\w+:\ add\ Layer\ 1)
+      | ^\s*(?P<push>git\ push)$
+      | (?P<protect>branches/main/protection|terraform/branch-protection\.tf)
+      | (?P<open_pull_request>\bOpen\ a\ PR\b)""",
+    flags=re.MULTILINE | re.VERBOSE,
+)
 
 
 @dataclass(frozen=True)
@@ -275,6 +285,20 @@ def test_every_layer_1_verify_step_is_the_one_start_here_gives(tmp_path: Path) -
     printed = shell.ok(f"'{BIN / 'install-layer-1.sh'}'")
     printed = printed.split("Verify with:\n")[1].split("\n\n")[0]
     assert commands(printed) == step
+
+
+def rollout_order(text: str) -> list[str | None]:
+    """The rollout steps in the order the text gives them, with a step's own repeats counted once."""
+    return [step for step, _ in groupby(match.lastgroup for match in ROLLOUT_STEP.finditer(text))]
+
+
+def test_install_layer_1_prints_the_steps_in_the_order_start_here_gives(tmp_path: Path) -> None:
+    text = START_HERE.read_text(encoding="utf-8")
+    guide = text[text.index(f"## {LAYER_1_HEADING}") : text.index(f"## {LAYER_3_HEADING}")]
+    assert rollout_order(guide) == ["commit", "push", "protect", "open_pull_request"]
+
+    printed = Shell(tmp_path, pre_commit=False).ok(f"'{BIN / 'install-layer-1.sh'}'")
+    assert rollout_order(printed) == rollout_order(guide), printed
 
 
 @with_and_without_pre_commit

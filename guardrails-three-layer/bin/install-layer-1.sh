@@ -37,15 +37,16 @@ Layer 1 client-side is installed.
 
 Remaining server-side steps (required - client hooks can be bypassed with --no-verify):
 
-  1) Set branch protection on main. Either:
-       gh api -X PUT repos/<owner>/<repo>/branches/main/protection ...
-     (see START_HERE.md minute 20-25)
-     or use the Terraform in layer-1-git-ci/terraform/branch-protection.tf
-
-  2) Commit and push what was copied:
+  1) Commit and push what was copied, before you protect main. Protection
+     refuses a direct push:
        git add .githooks .pre-commit-config.yaml scripts/install-hooks.sh .github
        git commit -m "security: add Layer 1 git hooks and workflows"
        git push
+
+  2) Set branch protection on main. Either:
+       gh api -X PUT repos/<owner>/<repo>/branches/main/protection ...
+     (see START_HERE.md minute 20-25)
+     or use the Terraform in layer-1-git-ci/terraform/branch-protection.tf
 
   3) Open a PR to observe the required status checks running.
 
