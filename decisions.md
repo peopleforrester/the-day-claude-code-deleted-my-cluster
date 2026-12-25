@@ -1508,3 +1508,20 @@ checks passed on the log Falco wrote. The whole test has not run yet: its first 
 follows the push to `staging`.
 
 No dependency was added.
+
+## 2026-12-25 · The rootful suite passes on GitHub, the runtime socket test included (#87)
+
+This corrects "The whole test has not run yet" in the #87 entry above, and "The suite has
+not passed yet" in the #67 and #75 entries.
+
+**All six tests of `e2e_rootful/` passed at `0e2fab2`,** the commit that changed the rule, in
+GitHub Actions run 51768367168 on its push to `staging`. The runner was `ubuntu-24.04` with
+kernel 7.0.0 and rootful Docker 28.0.4. Falco ran on a kind cluster with its kernel probe on,
+installed as the kit's README says, beside the enforced policies. A pod connected to a socket
+at each of the eight listed paths, and Falco raised a CRITICAL event that named the pod and
+the path for every one.
+
+**The suite first passed at `b7734ae`,** the commit that added the workflow, in run
+51740802560. It had five tests then.
+
+No dependency was added.

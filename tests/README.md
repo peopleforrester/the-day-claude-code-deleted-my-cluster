@@ -96,7 +96,7 @@ declared command runs it. It fails, and does not skip, on a rootless engine.
 Monday, by hand, and when the kit's Layer 2, `e2e/kit_*.py`, the suite or the
 workflow changes on `staging` or `main`. GitHub turns a public repo's schedule off
 after 60 days without activity, and the Actions tab turns it on again. The suite
-has not yet been run to a pass (`decisions.md`, #67, #75).
+passes there (`decisions.md`, #75, #87).
 
 It applies the policies and the VAP, runs the README's Falco steps as written, and checks
 that the running Falco loaded the nine live rules, that its pods come back Ready

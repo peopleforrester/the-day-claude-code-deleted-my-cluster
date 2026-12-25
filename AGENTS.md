@@ -149,7 +149,7 @@ so the E2E command leaves this suite out. `.github/workflows/falco-rootful.yml`
 runs it on a GitHub-hosted runner every Monday, by hand, and on a push to
 `staging` or `main` that changes the kit's Layer 2, `e2e/kit_*.py`, the suite or
 the workflow (#75). It is this repo's only workflow, and nothing else runs the
-suite. It has not yet been run to a pass (`decisions.md`, #67, #75).
+suite. It passes there (`decisions.md`, #75, #87).
 
 `e2e_github/` holds two more suites, one for each path of `START_HERE.md`'s
 branch protection step. Each needs an empty repo of its own. Path A's is

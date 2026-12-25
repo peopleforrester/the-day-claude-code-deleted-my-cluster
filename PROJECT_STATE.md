@@ -156,8 +156,8 @@ mails on every Monday's run.
   `kubectl`, `helm`, the pinned `yt-dlp`, and `gh` with read access to conference-knowledge,
   llm-coding-workflow and scripts-knowledge.
 - Rootful: `uv run pytest -q e2e_rootful`, run by the workflow below. Runs the
-  kit's Falco install on a kind cluster, kernel probe on (#67). It has not yet
-  been run to a pass.
+  kit's Falco install on a kind cluster, kernel probe on (#67). All six
+  tests passed on GitHub on 2026-12-25, at `0e2fab2`.
 - GitHub, Path A: `KIT_EMPTY_GITHUB_REPO=owner/name uv run pytest -q -rP
   e2e_github/test_branch_protection_live.py`, by hand on an empty repo its `gh` login administers. Runs the kit's branch
   protection step there (#70), which passed on GitHub on 2026-12-25, and its
@@ -426,9 +426,8 @@ mails on every Monday's run.
   k8saudit plugin. `e2e/test_kit_falco_live.py` runs the install with Falco's
   kernel probe off, because the dispatcher's hosts are rootless.
   `e2e_rootful/` keeps the probe on and checks that the `kubeadm reset` rule
-  fires. No declared command runs that suite, and it still needs a first pass
-  on a host with rootful Docker, which #75 gets from a GitHub-hosted runner
-  (`decisions.md`)
+  fires. No declared command runs that suite. It first passed the same day, on
+  the GitHub-hosted runner #75 gave it (`decisions.md`)
 - 2026-12-25 the kit's Layer 1 pre-commit hook refuses `etcd --force-new-cluster`
   (#71), which its pattern had missed, and `START_HERE.md` closes by naming
   Layers 1 and 3, the two a test shows refusing that command (`decisions.md`)
@@ -453,8 +452,8 @@ mails on every Monday's run.
   mounts. `e2e/test_kit_layer2_live.py` tests a path under each directory
   (`decisions.md`)
 - 2026-12-25 the repo has its first workflow, `.github/workflows/falco-rootful.yml`
-  (#75), which runs `e2e_rootful/` where Docker is rootful. Its first run follows
-  the push of that change to `staging`. When a check on Falco fails, the live suites
+  (#75), which runs `e2e_rootful/` where Docker is rootful. Its first run, on
+  the push of that change to `staging`, passed. When a check on Falco fails, the live suites
   now print its pods and its log, because the cluster is deleted with them
   (`decisions.md`)
 - 2026-12-25 `three-layers.md` closes by naming Layers 1 and 3, the two a test
@@ -496,4 +495,4 @@ mails on every Monday's run.
 - 2026-12-25 the kit's runtime socket rule matches a connection to each listed socket
   (#87), which it had missed. With Falco's kernel probe on, in an emulated guest, the
   old condition raised nothing and this one raised all eight. `e2e_rootful/` tests it
-  on a cluster; that test first runs on the push to `staging` (`decisions.md`)
+  on a cluster, and passed on the push to `staging` (`decisions.md`)
