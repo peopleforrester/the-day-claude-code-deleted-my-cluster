@@ -129,6 +129,8 @@ creates and deletes with a kubeconfig of its own, are accepted by Kyverno
 documented Falco install, and load in the CLI release `policy-check.yml` pins;
 and that workflow's conftest job, on the release it pins, passes a clean manifest
 and fails on a violation or a Rego error in the kit's policy;
+and every check in the kit's `.pre-commit-config.yaml`, checkov included, passes on
+a repo holding only the installed kit files;
 and the Falco release the kit installs validates the kit's rules file and loads
 the nine rules the kit's README calls live; and that install, with Falco's
 kernel probe turned off, loads those rules on a kind cluster and has its pods

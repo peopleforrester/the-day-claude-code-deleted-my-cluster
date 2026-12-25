@@ -29,10 +29,13 @@ repos:
     hooks:
       - id: yamllint
   - repo: https://github.com/bridgecrewio/checkov
-    rev: 3.2.334
+    rev: 3.4.17
     hooks:
       - id: checkov
-        args: ["--framework=kubernetes,terraform,helm,dockerfile,github_actions", "--quiet", "--compact"]
+        args:
+          - "--framework=kubernetes,terraform,helm,dockerfile,github_actions"
+          - "--quiet"
+          - "--compact"
         files: '\.(yaml|yml|tf|Dockerfile)$'
   - repo: https://github.com/stackrox/kube-linter
     rev: v0.7.1
@@ -48,7 +51,8 @@ repos:
     hooks:
       - id: conventional-pre-commit
         stages: [commit-msg]
-        args: [feat, fix, chore, docs, refactor, perf, test, build, ci, revert, style, security]
+        args: [feat, fix, chore, docs, refactor, perf, test, build, ci, revert,
+               style, security]
   - repo: local
     hooks:
       - id: block-destructive-ai

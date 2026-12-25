@@ -1,3 +1,5 @@
+# Pinned actions and shell lines run past yamllint's default of 80 columns.
+# yamllint disable rule:line-length
 name: security-scan
 on:
   pull_request:

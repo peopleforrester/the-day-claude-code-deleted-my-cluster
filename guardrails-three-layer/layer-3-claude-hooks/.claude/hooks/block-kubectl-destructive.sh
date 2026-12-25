@@ -157,6 +157,7 @@ check_terraform() {
 }
 
 check_program() {
+    # shellcheck disable=SC2154 # read-command.sh sets words
     case "$1" in
         kubectl|k) check_kubectl "${words[@]:at}" ;;
         helm) check_helm "${words[@]:at}" ;;

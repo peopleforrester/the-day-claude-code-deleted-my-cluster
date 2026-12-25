@@ -17,7 +17,7 @@ SRC="$(jq -r '.source' <<<"${INPUT}")"
         KCTX="$(kubectl config current-context 2>/dev/null || echo none)"
         echo "kubectl context: ${KCTX}"
         case "${KCTX}" in
-            *prod*|*production*)
+            *prod*)
                 echo "!! PRODUCTION CONTEXT - treat every command as destructive."
                 ;;
         esac

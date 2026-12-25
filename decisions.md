@@ -1113,3 +1113,30 @@ branch protection. The first pass is asked for from #70 on a private repo.
 among other settings nobody has applied. That is a follow-up.
 
 No dependency was added.
+
+## 2026-12-25 · The kit's pre-commit checks pass on the kit's own files (#72)
+
+**checkov moves from 3.2.334 to 3.4.17**, the current release on 2026-12-25. The
+old one never finished on this host, and the network was not the cause. On
+Python 3.15 its `rustworkx` has no wheel, so pip compiled it with Rust for
+minutes. The scan then hung: its worker processes had exited, and the parent
+still held their pipes open and waited on them. The new release closes its copy
+of each pipe and installs `rustworkx` from a wheel. It gave the same 164 passed
+checks on Python 3.13 and 3.15, in about ten seconds each. It needs Python 3.10.
+
+**The four workflows turn off yamllint's line length for themselves**, with a
+comment at the top. A pinned action is longer than 80 columns, and its version
+comment has to stay on the same line. Two other ways were rejected. A
+`.yamllint` file in the kit could overwrite the reader's own, and `-d relaxed`
+in the hook's arguments would make yamllint ignore it. Two long lists in
+`.pre-commit-config.yaml` were wrapped instead.
+
+**shellcheck also failed on three Layer 3 hooks**, which the issue did not list
+because only Layer 1 had been checked. Two guards read `words`, which
+`lib/read-command.sh` sets, and now say so in a directive on the line. In
+`session-start-context.sh`, `*production*` could never match after `*prod*` and
+is gone. No verdict changed.
+
+**The other pins stay.** Each passes at the version it names.
+
+No dependency was added to this repo.

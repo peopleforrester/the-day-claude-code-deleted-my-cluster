@@ -66,8 +66,7 @@ git rm -q -f bad.sh
 from that directory only. `pre-commit install` refuses to run while
 `core.hooksPath` is set, so the checks in `.pre-commit-config.yaml` do not run
 on each commit. Run them on your staged files with `pre-commit run`, on a branch:
-the `no-commit-to-branch` check fails on `main`. With `--all-files`, shellcheck
-and yamllint also report style findings in the kit's own scripts and workflows.
+the `no-commit-to-branch` check fails on `main`.
 
 ## What each hook catches
 

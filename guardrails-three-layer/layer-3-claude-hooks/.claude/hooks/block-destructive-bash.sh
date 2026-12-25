@@ -98,6 +98,7 @@ DOWNLOADED=""
 check_piped_shell() {
     local word
     [[ -n "${DOWNLOADED}" && -n "${piped}" ]] || return 0
+    # shellcheck disable=SC2154 # read-command.sh sets words
     for word in "${words[@]}"; do
         case "${word##*/}" in
             *=*) ;;

@@ -434,3 +434,7 @@ mails on every Monday's run.
   (#70). `tests/test_kit_branch_protection.py` holds the command to that offline.
   `e2e_github/` runs it on an empty GitHub repo, and still needs its first pass
   (`decisions.md`)
+- 2026-12-25 `pre-commit run --all-files` passes on the kit's own Layer 1 and
+  Layer 3 files (#72). The config pins checkov 3.4.17, because 3.2.334 never
+  finished on Python 3.15. `e2e/test_kit_pre_commit_live.py` runs every check
+  (`decisions.md`)
