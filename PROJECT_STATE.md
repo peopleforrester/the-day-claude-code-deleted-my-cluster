@@ -493,3 +493,7 @@ mails on every Monday's run.
 - 2026-12-25 the kit's Falco socket list names CRI-O's and k3s's containerd sockets under
   `/run` and `/var/run` (#86). The rule that reads it compares the whole `fd.name`, which
   a `connect` does not leave as a bare path, so that is a follow-up (`decisions.md`)
+- 2026-12-25 the kit's runtime socket rule matches a connection to each listed socket
+  (#87), which it had missed. With Falco's kernel probe on, in an emulated guest, the
+  old condition raised nothing and this one raised all eight. `e2e_rootful/` tests it
+  on a cluster; that test first runs on the push to `staging` (`decisions.md`)

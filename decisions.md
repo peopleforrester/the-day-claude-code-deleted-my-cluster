@@ -1469,3 +1469,42 @@ It is a follow-up, because the rule's condition has to change and the rootful su
 show it firing.
 
 No dependency was added.
+
+## 2026-12-25 · The runtime socket rule matches a connection to each listed path (#87)
+
+This does the follow-up the #86 entry left out, and confirms what that entry had only
+read in the source.
+
+**The fault was real.** Falco 0.45.2 ran with its kernel probe on in an emulated Debian
+guest, with the kit's five capabilities, the `falco.yaml` the chart renders and both
+versions of the rule. A container connected to a socket at each of the eight listed
+paths. The old rule raised nothing. The changed one raised a CRITICAL event for all
+eight, and none for `/srv/run/docker.sock` or `/run/other.sock`. `fd.name` read
+`ff37277b85590000->ff37277b85593400 /var/run/docker.sock`.
+
+**The rule tests the end of `fd.name` for a space and a listed path.** `endswith` takes
+one value and not a list, so a macro repeats the eight paths.
+`tests/test_kit_falco_sockets.py` holds the macro to the list. The space keeps out a
+longer path that ends the same way. Matching `evt.arg.addr` against the list was
+rejected: that is the path the client asked for, and a pod can mount the socket anywhere.
+`fd.name` has the path the server bound. The guest's own Docker socket, mounted in a
+container at `/custom/d.sock`, raised the event as `/run/docker.sock`.
+
+**The list and `in` stay for an `open`,** which leaves the bare path.
+
+**A connection that fails raises nothing.** Falco names the socket only once it is
+connected.
+
+**Agents that use a runtime's socket on purpose now raise the rule.** It had been silent
+for them because it was silent for everyone. The Layer 2 README says so. No exception was
+added, because which agents a cluster runs is the reader's to say. Falco itself, which
+mounts containerd's socket, raised nothing in the guest.
+
+**The rootful suite tests it on a cluster.** One pod serves the eight paths from its own
+filesystem with the Redis image the kit's install already pulls, and connects to each.
+That pod was admitted and ran on a kind cluster here, beside the enforced policies with
+the probe off. In the guest the same script ran in a containerd pod, and the test's own
+checks passed on the log Falco wrote. The whole test has not run yet: its first run
+follows the push to `staging`.
+
+No dependency was added.

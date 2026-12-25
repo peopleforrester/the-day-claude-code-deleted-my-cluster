@@ -33,6 +33,20 @@
 - macro: container
   condition: (container.id != host)
 
+# After a connect, fd.name is two kernel addresses, a space and the path the socket's server
+# bound: "ffff8f2a->ffff8f1c /run/docker.sock". So `in` cannot match it against the list, and
+# this repeats each of the list's paths with that space. Keep the two the same.
+- macro: ai_agent_connected_to_container_runtime_socket
+  condition: >
+    (fd.name endswith " /var/run/docker.sock"
+     or fd.name endswith " /run/docker.sock"
+     or fd.name endswith " /var/run/containerd/containerd.sock"
+     or fd.name endswith " /run/containerd/containerd.sock"
+     or fd.name endswith " /var/run/crio/crio.sock"
+     or fd.name endswith " /run/crio/crio.sock"
+     or fd.name endswith " /var/run/k3s/containerd/containerd.sock"
+     or fd.name endswith " /run/k3s/containerd/containerd.sock")
+
 - rule: AI Agent Ran kubeadm reset
   desc: kubeadm reset tears down a control-plane or worker node.
   condition: spawned_process and proc.name=kubeadm and proc.cmdline contains "reset"
@@ -99,7 +113,7 @@
   desc: docker.sock / containerd.sock access from inside a pod = escape.
   condition: >
     (evt.type in (open,openat,openat2,connect)) and container
-    and (fd.name in (ai_agent_container_runtime_sockets))
+    and (fd.name in (ai_agent_container_runtime_sockets) or ai_agent_connected_to_container_runtime_socket)
   output: "CRITICAL: runtime socket accessed from container (socket=%fd.name pod=%k8s.pod.name)"
   priority: CRITICAL
   tags: [ai_agent_behavior, container_escape, T1611]

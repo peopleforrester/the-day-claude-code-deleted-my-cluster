@@ -1,9 +1,10 @@
-# ABOUTME: Installs Falco as the kit's README says on a kind cluster, beside the enforced policies, and makes a kit rule fire.
+# ABOUTME: Installs Falco as the kit's README says on a kind cluster, beside the enforced policies, and makes two kit rules fire.
 # ABOUTME: Needs rootful docker, kind, kubectl, helm and the network; fails, never skips, without them (#67).
 
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 import time
@@ -11,7 +12,9 @@ import uuid
 from collections.abc import Callable, Iterator
 
 import pytest
+import yaml
 from e2e.kit_cluster import Cluster, container, kit_cluster, pod, pod_spec, require_tools, wait_until
+from e2e.kit_falco import RULES
 from e2e.kit_falco_cluster import (
     RULE,
     assert_falco_comes_back,
@@ -23,6 +26,9 @@ from e2e.kit_falco_cluster import (
     loaded_rules,
     saying_what_falco_said,
 )
+
+SOCKET_RULE = "Container Runtime Socket Accessed From Container"
+SOCKET_LIST = "ai_agent_container_runtime_sockets"
 
 
 def require_rootful_docker() -> None:
@@ -112,3 +118,61 @@ def test_the_kubeadm_reset_rule_fires(beside_enforced: Cluster, run_kubeadm: Cal
     assert event["priority"] == "Emergency"
     assert "EMERGENCY: kubeadm reset executed (user=" in event["output"]
     assert f"cmd=kubeadm reset {marker}" in event["output"]
+
+
+def listed_sockets() -> list[str]:
+    """The runtime socket paths in the kit's rules file."""
+    entries = yaml.safe_load(RULES.read_text(encoding="utf-8"))
+    [paths] = [entry["items"] for entry in entries if entry.get("list") == SOCKET_LIST]
+    return paths
+
+
+def connect_in_a_pod(cluster: Cluster, sockets: list[str]) -> str:
+    """Start a pod that serves each path from its own filesystem and connects to it, over and over. Returns its name.
+
+    No runtime's socket is involved. The image is the Redis one of the kit's own install, already on
+    the node, whose server listens on a Unix socket and whose client connects to one.
+    """
+    image = "jsonpath={.spec.template.spec.containers[0].image}"
+    redis = cluster.must("kubectl", "-n", "falco", "get", "statefulset", "falco-falcosidekick-ui-redis", "-o", image)
+    script = f"""
+    while true; do
+      for path in {" ".join(sockets)}; do
+        mkdir -p "${{path%/*}}"
+        redis-server --port 0 --unixsocket "$path" --daemonize yes
+        until redis-cli -s "$path" ping; do sleep 0.2; done
+        redis-cli -s "$path" shutdown nosave
+      done
+      echo connected to every path
+    done
+    """
+    name = f"runtime-socket-{uuid.uuid4().hex[:8]}"
+    made = pod(name, pod_spec({**container(redis), "command": ["sh", "-c", script]}))
+    cluster.must("kubectl", "create", "-f", "-", stdin=json.dumps(made))
+    return name
+
+
+def test_the_runtime_socket_rule_fires_on_a_connect_to_every_listed_path(beside_enforced: Cluster) -> None:
+    """The kit's rule has to match each path as Falco names a connected socket: two addresses, then the path (#87)."""
+    sockets = listed_sockets()
+    name = connect_in_a_pod(beside_enforced, sockets)
+    found: dict[str, dict] = {}
+
+    def fired_for_each() -> bool:
+        for line in falco_log(beside_enforced).splitlines():
+            if name in line and line.startswith("{"):
+                event = json.loads(line)
+                if event["rule"] == SOCKET_RULE:
+                    found[event["output_fields"]["fd.name"].split(" ")[-1]] = event
+        return found.keys() >= set(sockets)
+
+    try:
+        with saying_what_falco_said(beside_enforced):
+            wait_until(f"an event from {name} for each of {sockets}", fired_for_each, 120)
+    finally:
+        beside_enforced.must("kubectl", "delete", "pod", name, "--grace-period=1", "--timeout=1m", timeout=70)
+    assert found.keys() == set(sockets)
+    for path, event in found.items():
+        assert event["priority"] == "Critical"
+        connected = rf"socket=[0-9a-f]+->[0-9a-f]+ {re.escape(path)} pod={name}\)"
+        assert re.search(rf"CRITICAL: runtime socket accessed from container \({connected}", event["output"]), event

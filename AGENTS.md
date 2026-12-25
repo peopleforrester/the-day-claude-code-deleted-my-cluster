@@ -142,7 +142,8 @@ which are private, and fails when any is missing.
 
 `e2e_rootful/` is a third suite: `uv run pytest -q e2e_rootful`. It installs
 Falco as the kit's README says on a kind cluster beside the enforced policies
-with its kernel probe on, and checks that the `kubeadm reset` rule fires. Falco's
+with its kernel probe on, and checks that the `kubeadm reset` rule fires and that the
+runtime socket rule fires on a connection to each path the kit lists (#87). Falco's
 eBPF probe needs rootful Docker, and the dispatcher's hosts run rootless podman,
 so the E2E command leaves this suite out. `.github/workflows/falco-rootful.yml`
 runs it on a GitHub-hosted runner every Monday, by hand, and on a push to

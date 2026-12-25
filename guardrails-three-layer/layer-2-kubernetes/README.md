@@ -177,7 +177,8 @@ plugins, network plugins and agents that talk to the container runtime mount
 paths there. Kyverno's default settings skip the ones in
 `kube-system`. Before you enforce, find the rest in the Audit week's reports.
 Give each an exemption by service account and namespace, like the one Falco has
-in the file.
+in the file. An agent among them that connects to a runtime's socket also
+raises `Container Runtime Socket Accessed From Container`, in `kube-system` too.
 
 ---
 
