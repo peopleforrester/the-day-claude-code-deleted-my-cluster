@@ -155,13 +155,15 @@ mails on every Monday's run.
   job on its pinned release; needs the network, `curl`, `docker`, `kind`,
   `kubectl`, `helm`, the pinned `yt-dlp`, and `gh` with read access to conference-knowledge,
   llm-coding-workflow and scripts-knowledge.
-- Rootful: `uv run pytest -q e2e_rootful`, by hand on a host with rootful Docker.
-  Runs the kit's Falco install on a kind cluster, kernel probe on (#67). It has
-  not yet been run to a pass.
+- Rootful: `uv run pytest -q e2e_rootful`, run by the workflow below. Runs the
+  kit's Falco install on a kind cluster, kernel probe on (#67). It has not yet
+  been run to a pass.
 - GitHub: `KIT_EMPTY_GITHUB_REPO=owner/name uv run pytest -q -rP e2e_github`, by
   hand on an empty repo its `gh` login administers. Runs the kit's branch
   protection step there (#70). It passed on GitHub on 2026-12-25.
-- CI: none configured.
+- CI: `.github/workflows/falco-rootful.yml` alone (#75). It runs the rootful suite
+  on a GitHub-hosted `ubuntu-24.04` runner weekly, by hand, and when what the suite
+  tests changes on `staging` or `main`. The Test and E2E commands have no workflow.
 
 ## Phase history
 - 2026-08-30 repo established from the SREday and Atlanta material, pushed private
@@ -444,4 +446,9 @@ mails on every Monday's run.
   slashes and dots are spelled, and covers twelve directories with everything
   below them (#74). Falco's exemption gained `/sys/kernel`, which its chart
   mounts. `e2e/test_kit_layer2_live.py` tests a path under each directory
+  (`decisions.md`)
+- 2026-12-25 the repo has its first workflow, `.github/workflows/falco-rootful.yml`
+  (#75), which runs `e2e_rootful/` where Docker is rootful. Its first run follows
+  the push of that change to `staging`. When a check on Falco fails, the live suites
+  now print its pods and its log, because the cluster is deleted with them
   (`decisions.md`)

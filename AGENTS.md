@@ -117,7 +117,7 @@ the README's "Given at" table links resolves on YouTube as this talk;
 `scripts/check-talk-video.sh`, unstubbed, reads FOUND for the Portland Ignite
 on the live channel; every tag in "Tags so far" is named, with its event
 id, on the conference-knowledge issue its row says reported it; and every
-action the kit templates and root `workflows/` pin by SHA is the commit its
+action the kit templates, root `workflows/` and `.github/workflows/` pin by SHA is the commit its
 version comment's tag names on GitHub; and
 `hooks/claude-code/lib/extract_commit_message.py` is the live
 llm-coding-workflow helper, on that repo's `staging` and at the commit its
@@ -144,10 +144,11 @@ which are private, and fails when any is missing.
 Falco as the kit's README says on a kind cluster beside the enforced policies
 with its kernel probe on, and checks that the `kubeadm reset` rule fires. Falco's
 eBPF probe needs rootful Docker, and the dispatcher's hosts run rootless podman,
-so the E2E command leaves this suite out and nothing runs it on a schedule. It
-has not yet been run to a pass (`decisions.md`, #67). Run it by hand on a
-rootful host after changing `falco/`, `vap/` or the host path or pod security
-policies in the kit.
+so the E2E command leaves this suite out. `.github/workflows/falco-rootful.yml`
+runs it on a GitHub-hosted runner every Monday, by hand, and on a push to
+`staging` or `main` that changes the kit's Layer 2, `e2e/kit_*.py`, the suite or
+the workflow (#75). It is this repo's only workflow, and nothing else runs the
+suite. It has not yet been run to a pass (`decisions.md`, #67, #75).
 
 `e2e_github/` is a fourth suite:
 `KIT_EMPTY_GITHUB_REPO=owner/name uv run pytest -q -rP e2e_github`. It follows

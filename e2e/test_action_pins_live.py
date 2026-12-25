@@ -1,4 +1,4 @@
-# ABOUTME: Checks every SHA-pinned action in the kit templates and root workflows/ is the commit its version comment names on GitHub.
+# ABOUTME: Checks every SHA-pinned action in the kit templates, root workflows/ and .github/workflows/ is the commit its version comment names on GitHub.
 # ABOUTME: Needs the network and git; fails, never skips, without them. A pin to a tag that does not exist fails here (#41).
 
 from __future__ import annotations
@@ -13,13 +13,14 @@ WORKFLOWS = sorted(
     [
         *(REPO_ROOT / "guardrails-three-layer" / "layer-1-git-ci" / ".github" / "workflows").glob("*.yml"),
         *(REPO_ROOT / "workflows").glob("*.yml"),
+        *(REPO_ROOT / ".github" / "workflows").glob("*.yml"),
     ]
 )
 PIN = re.compile(r"^\s*(?:-\s+)?uses:\s*([\w.-]+/[\w.-]+)[\w./-]*@([0-9a-f]{40})\s+#\s+(\S+)\s*$")
 
 
 def pins() -> set[tuple[str, str, str]]:
-    """(owner/repo, pinned SHA, version comment) for every pinned action in the copied workflows."""
+    """(owner/repo, pinned SHA, version comment) for every pinned action in the workflows."""
     found = set()
     for path in WORKFLOWS:
         for line in path.read_text(encoding="utf-8").splitlines():
@@ -45,7 +46,7 @@ def tag_commit(repo: str, tag: str) -> str | None:
 
 def test_workflows_found() -> None:
     names = {path.name for path in WORKFLOWS}
-    assert {"ci.yml", "e2e.yml", "security-scan.yml"} <= names, names
+    assert {"ci.yml", "e2e.yml", "falco-rootful.yml", "security-scan.yml"} <= names, names
     assert len(pins()) >= 9, "fewer pins than the kit and root workflows hold; the pattern no longer matches them"
 
 

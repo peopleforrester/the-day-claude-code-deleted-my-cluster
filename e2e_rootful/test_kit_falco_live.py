@@ -21,6 +21,7 @@ from e2e.kit_falco_cluster import (
     falco_log,
     install_beside_policies,
     loaded_rules,
+    saying_what_falco_said,
 )
 
 
@@ -105,7 +106,8 @@ def test_the_kubeadm_reset_rule_fires(beside_enforced: Cluster, run_kubeadm: Cal
         time.sleep(3)
         return bool(events())
 
-    wait_until(f"an event for {marker}", fired)
+    with saying_what_falco_said(beside_enforced):
+        wait_until(f"an event for {marker}", fired)
     event = events()[0]
     assert event["priority"] == "Emergency"
     assert "EMERGENCY: kubeadm reset executed (user=" in event["output"]

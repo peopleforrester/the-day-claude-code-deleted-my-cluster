@@ -6,6 +6,8 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+from collections.abc import Iterator
+from contextlib import contextmanager
 
 from e2e.kit_cluster import LAYER_2, POLICY_DIR, Cluster, container, pod, pod_spec, wait_until
 from e2e.kit_falco import RULES, readme_falco_steps, readme_rules
@@ -32,6 +34,19 @@ def falco_log(cluster: Cluster) -> str:
     return cluster.must("kubectl", "-n", "falco", "logs", *FALCO, "--tail=-1")
 
 
+@contextmanager
+def saying_what_falco_said(cluster: Cluster) -> Iterator[None]:
+    """Adds the release's pods and Falco's log to a check that fails, since the cluster is deleted with them."""
+    try:
+        yield
+    except AssertionError as error:
+        said = [str(error)]
+        for args in (("get", "pods", "-o", "wide"), ("describe", "pods"), ("logs", *FALCO, "--tail=60")):
+            result = cluster.run("kubectl", "-n", "falco", *args)
+            said.append(f"--- kubectl -n falco {' '.join(args)}\n{result.stdout}{result.stderr}")
+        raise AssertionError("\n".join(said)) from error
+
+
 def install_beside_policies(cluster: Cluster, extra: str = "") -> None:
     """The policies and the VAP as install-layer-2.sh applies them, then the README's Falco steps.
 
@@ -48,8 +63,9 @@ def install_beside_policies(cluster: Cluster, extra: str = "") -> None:
         timeout=120,
     )
     assert steps.returncode == 0, steps.stdout + steps.stderr
-    cluster.must("kubectl", "-n", "falco", "rollout", "status", "daemonset/falco", "--timeout=5m", timeout=310)
-    wait_until("every pod of the release being Ready", lambda: all(falco_pods(cluster).values()), 300)
+    with saying_what_falco_said(cluster):
+        cluster.must("kubectl", "-n", "falco", "rollout", "status", "daemonset/falco", "--timeout=5m", timeout=310)
+        wait_until("every pod of the release being Ready", lambda: all(falco_pods(cluster).values()), 300)
 
 
 def loaded_rules(cluster: Cluster) -> set[str]:
@@ -94,7 +110,8 @@ def assert_falco_comes_back(cluster: Cluster) -> None:
         now = falco_pods(cluster)
         return len(now) == len(before) and all(now.values()) and not now.keys() & before.keys()
 
-    wait_until("Falco's pods being replaced and Ready", back, 300)
+    with saying_what_falco_said(cluster):
+        wait_until("Falco's pods being replaced and Ready", back, 300)
 
 
 def assert_privileged_pod_refused(cluster: Cluster) -> None:

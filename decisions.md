@@ -1213,3 +1213,34 @@ which exact matching never saw. This corrects "`/boot`, `/etc` and `/proc`" in t
 `/sys/fs/cgroup` would then be open to every pod.
 
 No dependency was added.
+
+## 2026-12-25 · A GitHub-hosted runner runs the rootful Falco suite (#75)
+
+`.github/workflows/falco-rootful.yml` is this repo's first workflow. It runs
+`uv run pytest -q e2e_rootful`, because GitHub's Ubuntu runners have rootful Docker
+and the dispatcher's hosts do not.
+
+**It starts on a push to `staging` or `main`, weekly, and by hand.** GitHub reads the
+weekly schedule and the manual start from the default branch only, so until the file
+reaches `main` a push to `staging` is what starts it. The workflow's own file is one
+of the paths, so the push that adds it is its first run.
+
+**The runner is named, `ubuntu-24.04`.** `ubuntu-latest` moves to the next release
+when GitHub decides, and a red run would then leave open whether the kit or the
+runner had changed. It is 26.04 on 2026-12-25. Both images run a 7.0 kernel, whose
+updates still arrive with the image.
+
+**kind 0.33.0, kubectl 1.36.2 and Helm 4.2.1 are downloaded and checked by SHA-256.**
+They are the versions the E2E suite passes on. The runner's own versions change with
+its image, and on 2026-12-25 its Helm was 3.22.1, which refuses `--wait=legacy`. The
+kubectl and kind digests match the files the dispatcher's hosts run. Three setup
+actions would have been three more third parties to pin.
+
+**A failed check on Falco prints its pods and its log.** The suites delete their
+cluster whatever happened, so on a runner nothing else would say why.
+
+**The suite has not passed yet.** Its first run follows the push to `staging`.
+
+`.github/` joins the paths under `LICENSE-CODE`, as every code path has since #54.
+
+No dependency was added.
