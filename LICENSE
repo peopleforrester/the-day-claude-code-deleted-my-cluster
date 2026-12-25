@@ -16,6 +16,7 @@ everything under these paths:
     tests/
     e2e/
     e2e_rootful/
+    e2e_github/
 
 Everything else, the incident forensics and the scripts recovered into
 them included, is under this license.

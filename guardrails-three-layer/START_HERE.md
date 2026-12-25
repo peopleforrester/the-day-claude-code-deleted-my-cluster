@@ -96,17 +96,22 @@ Then pick **one** path.
 REPO="$(gh repo view --json nameWithOwner -q .nameWithOwner)"
 gh api -X PUT "repos/$REPO/branches/main/protection" \
   -H "Accept: application/vnd.github+json" \
-  -F required_status_checks.strict=true \
-  -F 'required_status_checks.contexts[]=security-scan / checkov' \
-  -F 'required_status_checks.contexts[]=security-scan / gitleaks' \
+  -F 'required_status_checks[strict]=true' \
+  -F 'required_status_checks[contexts][]=checkov' \
+  -F 'required_status_checks[contexts][]=gitleaks' \
   -F enforce_admins=true \
-  -F required_pull_request_reviews.required_approving_review_count=1 \
-  -F required_pull_request_reviews.dismiss_stale_reviews=true \
+  -F 'required_pull_request_reviews[required_approving_review_count]=1' \
+  -F 'required_pull_request_reviews[dismiss_stale_reviews]=true' \
+  -F restrictions=null \
   -F required_linear_history=true \
   -F allow_force_pushes=false \
   -F allow_deletions=false \
   -F required_conversation_resolution=true
 ```
+
+`checkov` and `gitleaks` are job names in `security-scan.yml`. GitHub names each
+check after its job and leaves out the workflow's name. `restrictions=null` sets
+no list of who may push; GitHub's API requires the field either way.
 
 **Path B, Terraform:**
 

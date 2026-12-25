@@ -1083,3 +1083,33 @@ rewriting the policy, which is a follow-up. So is a policy in a package other th
 `main`: conftest runs none of its rules and exits 0.
 
 No dependency was added.
+
+## 2026-12-25 · Path A of the guide sends a request GitHub can read (#70)
+
+**The command had a third fault.** The issue named two: no `restrictions` field, and
+checks named `security-scan / checkov`. The fields were also written with dots.
+`gh` 2.100.0, its request captured on a local socket, sends
+`required_status_checks.strict` as one flat name, so none of the nested settings
+were in the body. `gh` nests `key[subkey]`, which the command now uses.
+
+**The checks are `checkov` and `gitleaks`.** On `peopleforrester/agentic-covenants`,
+GitHub names each Actions check run for its job alone, and `main` there requires
+`verify` in that form. The slash form in the kit is how a pull request page
+displays a check.
+
+**The command sends `contexts`, though the reference is closing it down.** The same
+reference still lists it as required and its replacement, `checks`, as optional.
+
+**The live check is a suite of its own, `e2e_github/`.** It pushes commits and
+protects a branch, so it takes a repo by name and refuses one that has any
+commit. It does not create or delete the repo. A scan's result depends on the repo
+scanned, so the suite prints it and asserts only that the required check was
+matched to a finished job.
+
+**It has not passed on GitHub yet.** A run's `gh` cannot create a repo or change
+branch protection. The first pass is asked for from #70 on a private repo.
+
+**Path B is not changed.** `terraform/branch-protection.tf` has the same slash names
+among other settings nobody has applied. That is a follow-up.
+
+No dependency was added.

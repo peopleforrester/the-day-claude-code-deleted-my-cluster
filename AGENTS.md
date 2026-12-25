@@ -147,6 +147,16 @@ has not yet been run to a pass (`decisions.md`, #67). Run it by hand on a
 rootful host after changing `falco/`, `vap/` or the host path or pod security
 policies in the kit.
 
+`e2e_github/` is a fourth suite:
+`KIT_EMPTY_GITHUB_REPO=owner/name uv run pytest -q -rP e2e_github`. It follows
+`START_HERE.md` through Path A on that repo, opens a pull request, and checks
+that GitHub matched the required checks to the jobs that ran and that
+`evaluate.sh` passes branch protection. It pushes and changes settings, so it
+refuses a repo that has any commit, and nothing runs it on a schedule. It needs
+`gh` signed in as the repo's admin and git over SSH, which a dispatched run does
+not have. Run it on a new private repo after changing Path A or the job names in
+the kit's `security-scan.yml`. It leaves the repo behind for its owner to delete.
+
 ## Where things live
 
 - **The talk register, the research index, and the abstract library:**

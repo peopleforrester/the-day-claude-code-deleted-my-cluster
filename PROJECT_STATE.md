@@ -158,6 +158,9 @@ mails on every Monday's run.
 - Rootful: `uv run pytest -q e2e_rootful`, by hand on a host with rootful Docker.
   Runs the kit's Falco install on a kind cluster, kernel probe on (#67). It has
   not yet been run to a pass.
+- GitHub: `KIT_EMPTY_GITHUB_REPO=owner/name uv run pytest -q -rP e2e_github`, by
+  hand on an empty repo its `gh` login administers. Runs the kit's branch
+  protection step there (#70). It has not yet been run to a pass.
 - CI: none configured.
 
 ## Phase history
@@ -426,3 +429,8 @@ mails on every Monday's run.
   and says "Nothing to check" when there is no `policy/`, or neither `k8s/` nor
   `manifests/`. `e2e/test_kit_conftest_live.py` runs the job on its pinned
   release (`decisions.md`)
+- 2026-12-25 `START_HERE.md`'s Path A writes nested fields the way `gh` reads them,
+  sends `restrictions`, and requires `checkov` and `gitleaks` by their job names
+  (#70). `tests/test_kit_branch_protection.py` holds the command to that offline.
+  `e2e_github/` runs it on an empty GitHub repo, and still needs its first pass
+  (`decisions.md`)
