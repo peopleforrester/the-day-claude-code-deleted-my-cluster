@@ -4,25 +4,27 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
 
 import pytest
-from e2e.kit_falco import RULES, chart_version, readme_rules
+from e2e.kit_falco import RULES, chart_version, helm_env, readme_rules
 
 CHART_REPO = "https://falcosecurity.github.io/charts"
 IN_POD = "/etc/falco/rules.d/falco-rules-ai-agent.yaml"  # where the chart's customRules puts it
 
 
 @pytest.fixture(scope="module")
-def falco_image() -> str:
+def falco_image(tmp_path_factory: pytest.TempPathFactory) -> str:
     """The Falco image of the chart version the README installs."""
     missing = [tool for tool in ("docker", "helm") if not shutil.which(tool)]
     if missing:
         pytest.fail(f"not on PATH: {', '.join(missing)}. This test runs Falco's image and reads its chart.")
     command = ["helm", "show", "chart", "falco", "--repo", CHART_REPO, "--version", chart_version()]
-    chart = subprocess.run(command, capture_output=True, text=True, timeout=60)
+    env = helm_env(dict(os.environ), tmp_path_factory.mktemp("helm"))
+    chart = subprocess.run(command, env=env, capture_output=True, text=True, timeout=60)
     assert chart.returncode == 0, chart.stderr
     version = re.search(r"^appVersion: \"?([\d.]+)\"?$", chart.stdout, re.M)
     assert version, chart.stdout

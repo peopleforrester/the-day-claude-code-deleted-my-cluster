@@ -14,7 +14,7 @@ from collections.abc import Callable, Iterator
 
 import pytest
 from e2e.kit_cluster import KIT, LAYER_2, POLICY_DIR, Cluster, Result, container, kit_cluster, pod, pod_spec, wait_until
-from e2e.kit_falco import README, falco_install, helm_env, readme_falco_steps
+from e2e.kit_falco import README, falco_install, readme_falco_steps
 
 VAP = LAYER_2 / "vap" / "deny-privileged.yaml"
 POLICY_CHECK = KIT / "layer-1-git-ci" / ".github" / "workflows" / "policy-check.yml"
@@ -421,12 +421,11 @@ def read_objects(text: str) -> list[dict]:
 
 def test_every_pod_of_the_documented_falco_install_is_admitted(with_vap: Cluster) -> None:
     """The chart's workloads, and a pod from each one's template, since the VAP judges pods alone."""
-    env = helm_env(with_vap.env, with_vap.workdir)
     argv = falco_install(README)
     assert argv[:3] == ["helm", "upgrade", "--install"], argv
     repo_add, *_ = readme_falco_steps().splitlines()
     for command in (shlex.split(repo_add), ["helm", "template", *argv[3:]]):
-        done = subprocess.run(command, env=env, cwd=README.parent, capture_output=True, text=True, timeout=60)
+        done = subprocess.run(command, env=with_vap.env, cwd=README.parent, capture_output=True, text=True, timeout=60)
         assert done.returncode == 0, done.stderr
     listed = with_vap.must("kubectl", "create", "--dry-run=client", "-o", "json", "-f", "-", stdin=done.stdout)
     objects = [item for item in read_objects(listed) if item["kind"] != "Pod"]  # drops the chart's `helm test` pod

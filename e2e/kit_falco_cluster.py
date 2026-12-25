@@ -8,7 +8,7 @@ import re
 import subprocess
 
 from e2e.kit_cluster import LAYER_2, POLICY_DIR, Cluster, container, pod, pod_spec, wait_until
-from e2e.kit_falco import RULES, helm_env, readme_falco_steps, readme_rules
+from e2e.kit_falco import RULES, readme_falco_steps, readme_rules
 
 VAP = LAYER_2 / "vap" / "deny-privileged.yaml"
 RULE = "AI Agent Ran kubeadm reset"
@@ -41,7 +41,7 @@ def install_beside_policies(cluster: Cluster, extra: str = "") -> None:
     cluster.must("kubectl", "apply", "-f", str(VAP))
     steps = subprocess.run(
         ["bash", "-e", "-c", readme_falco_steps() + extra],
-        env=helm_env(cluster.env, cluster.workdir),
+        env=cluster.env,
         cwd=LAYER_2,
         capture_output=True,
         text=True,

@@ -31,12 +31,13 @@ def run_live_test(
     for tool, exit_code in tools.items():
         stub = bin_dir / tool
         stub.write_text(
-            f'#!/bin/sh\necho "{tool}|$KUBECONFIG|$*" >> "{calls}"\necho "{says}"\n'
+            f'#!/bin/sh\necho "{tool}|$KUBECONFIG|$HELM_CONFIG_HOME|$HELM_CACHE_HOME|$*" >> "{calls}"\necho "{says}"\n'
             f'echo "{tool} stub says no" >&2\nexit {exit_code}\n',
             encoding="utf-8",
         )
         stub.chmod(0o755)
     env = {**os.environ, "PATH": str(bin_dir), "KUBECONFIG": str(tmp_path / "the-users-own")}
+    env |= {"HELM_CONFIG_HOME": str(tmp_path / "the-users-helm"), "HELM_CACHE_HOME": str(tmp_path / "the-users-helm")}
     result = subprocess.run(
         [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", live_test],
         cwd=REPO_ROOT,
@@ -64,7 +65,7 @@ def test_docker_not_answering_fails_with_its_message(tmp_path: Path, live_test: 
     assert result.returncode == 1, result.stdout + result.stderr
     assert "docker is not available" in result.stdout and "docker stub says no" in result.stdout
     assert "skipped" not in result.stdout
-    assert [tool for tool, _, _ in calls] == ["docker"]
+    assert [tool for tool, *_ in calls] == ["docker"]
 
 
 def test_the_falco_suite_fails_on_rootless_docker_before_making_a_cluster(tmp_path: Path) -> None:
@@ -73,7 +74,7 @@ def test_the_falco_suite_fails_on_rootless_docker_before_making_a_cluster(tmp_pa
     assert result.returncode == 1, result.stdout + result.stderr
     assert "docker is rootless here" in result.stdout
     assert "skipped" not in result.stdout
-    assert {tool for tool, _, _ in calls} == {"docker"}
+    assert {tool for tool, *_ in calls} == {"docker"}
 
 
 @pytest.mark.parametrize("live_test", LIVE_TESTS)
@@ -84,7 +85,7 @@ def test_a_failed_setup_deletes_the_cluster_and_touches_no_other_kubeconfig(
     result, calls = run_live_test(live_test, tmp_path, {**dict.fromkeys(TOOLS, 0), failing: 1})
     assert result.returncode == 1, result.stdout + result.stderr
 
-    kind_calls = [args.split() for tool, _, args in calls if tool == "kind"]
+    kind_calls = [args.split() for tool, *_, args in calls if tool == "kind"]
     assert [args[0] for args in kind_calls] == ["create", "delete"], kind_calls
     created, deleted = kind_calls
     name = created[created.index("--name") + 1]
@@ -95,4 +96,13 @@ def test_a_failed_setup_deletes_the_cluster_and_touches_no_other_kubeconfig(
     assert Path(kubeconfig).is_relative_to(REPO_ROOT / "tmp")
     assert not Path(kubeconfig).parent.exists(), "the run's directory is still there"
     # `docker info` runs before the cluster exists and reads no kubeconfig.
-    assert {config for tool, config, _ in calls if tool != "docker"} == {kubeconfig}
+    assert {config for tool, config, *_ in calls if tool != "docker"} == {kubeconfig}
+
+
+@pytest.mark.parametrize("live_test", LIVE_TESTS)
+def test_the_kyverno_install_reads_no_helm_setup_of_the_users(tmp_path: Path, live_test: str) -> None:
+    """Helm reads every repository its user has listed, even with `--repo`, and stops at one with no cached index."""
+    _, calls = run_live_test(live_test, tmp_path, {**dict.fromkeys(TOOLS, 0), "helm": 1})
+    [(kubeconfig, *homes)] = [call[1:4] for call in calls if call[0] == "helm"]
+    # Beside the run's own kubeconfig: pytest's directory, with the user's stand-in, is under tmp/ too.
+    assert all(Path(home).is_relative_to(Path(kubeconfig).parent) for home in homes), homes

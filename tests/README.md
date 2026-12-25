@@ -51,7 +51,7 @@ pytest
 | `test_kit_empty_repo_install.py` | `START_HERE.md`'s own Layer 1 and Layer 3 commands, read from the document, run in order in a repo made with `git init`, with the `dev` group's pinned `pre-commit` on `PATH` and without it: each exits 0, the verify step's commit is refused with the text after `# expect:`, and `evaluate.sh` gives the scores the guide quotes with only branch protection and `~/.claude/settings.json` open. The Layer 1 README and `install-hooks.sh` give the same verify step, and `install-layer-1.sh` then `install-layer-3.sh` reach the same scores (#65); the closing paragraph names only Layers 1 and 3, each run against `etcd --force-new-cluster` and shown to refuse it (#71) |
 | `test_kit_branch_protection.py` | The JSON that `START_HERE.md`'s Path A command makes `gh` send holds the four fields GitHub requires, with every nested field in gh's `key[subkey]` form, and requires only checks named for jobs in the kit's `security-scan.yml`; the guide pushes before it protects `main`; the live suite in `e2e_github/` fails before any push when no repo is named, the repo has commits, or `gh` is not its admin (#70) |
 | `test_kit_falco_docs.py` | The Falco install commands in the kit's `README.md`, `START_HERE.md` and `install-layer-2.sh` pin the same chart and load the same values and rules files; the README's table and `three-layers.md` name every rule in the rules file, with its priority and whether the install makes it live (#67) |
-| `test_kit_layer2_e2e_guard.py` | `e2e/test_kit_layer2_live.py` and the `test_kit_falco_live.py` in `e2e/` and in `e2e_rootful/`, each run in a child pytest with its tools stubbed, fail and name what is missing when `docker`, `kind`, `kubectl` or `helm` is off `PATH` or docker does not answer; when its setup fails it deletes the cluster it named, and no command sees any kubeconfig but its own (#66); the rootful suite also fails on rootless docker before it makes a cluster (#67) |
+| `test_kit_layer2_e2e_guard.py` | `e2e/test_kit_layer2_live.py` and the `test_kit_falco_live.py` in `e2e/` and in `e2e_rootful/`, each run in a child pytest with its tools stubbed, fail and name what is missing when `docker`, `kind`, `kubectl` or `helm` is off `PATH` or docker does not answer; when its setup fails it deletes the cluster it named, and no command sees any kubeconfig but its own (#66), nor Helm any repository list or cache but its own (#67); the rootful suite also fails on rootless docker before it makes a cluster (#67) |
 | `test_e2e_declaration.py` | AGENTS.md declares the E2E command exactly once, its suite in `e2e/` sits outside the Test command's `testpaths`, and the `e2e` group pins `yt-dlp` |
 | `test_e2e_template.py` | Each `workflows/` template's pytest step, run under GitHub's default `bash -e` against a stubbed `uv`, fails when the suite exits 1, 2, 4 or 5 (no tests collected) and passes on 0; no step carries `\|\|`, `set +e`, `exit 0` or `continue-on-error`, and `e2e.yml`'s pytest command has no fallback (#42) |
 
@@ -89,7 +89,8 @@ needs what the kit's other live tests need and rootful Docker, because Falco's
 eBPF probe loads for real root alone. The dispatcher's hosts are rootless, so no
 declared command runs it. It fails, and does not skip, on a rootless engine.
 
-It has not yet been run to a pass (`decisions.md`, #67).
+It has not yet been run to a pass (`decisions.md`, #67). #75 runs it on a
+GitHub-hosted runner.
 
 It applies the policies and the VAP, runs the README's Falco steps as written, and checks
 that the running Falco loaded the nine live rules, that its pods come back Ready

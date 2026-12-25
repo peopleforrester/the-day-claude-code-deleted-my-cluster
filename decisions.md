@@ -1140,3 +1140,19 @@ is gone. No verdict changed.
 **The other pins stay.** Each passes at the version it names.
 
 No dependency was added to this repo.
+
+## 2026-12-25 · The kit's live suites use their own Helm directories (#67)
+
+Helm reads every repository its user has listed, even when a command names one
+with `--repo`, and stops if any of them has no cached index. An account with an
+`eks` repository listed and an empty cache could therefore look up neither the
+Falco chart nor the Kyverno chart. `e2e/test_kit_falco_rules.py` failed that way
+on 2026-12-25, and the cluster suites install Kyverno the same way. Each now
+runs Helm on a list and cache in its own scratch directory, so a result no longer
+depends on what the account ran before.
+
+**The rootful suite's first pass belongs to #75,** which runs it on a
+GitHub-hosted runner. #67 stays open until then, because it asks for the README's
+command as written, with Falco's kernel probe on, on a cluster.
+
+No dependency was added.

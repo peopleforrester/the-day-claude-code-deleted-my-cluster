@@ -51,7 +51,10 @@ def readme_falco_steps() -> str:
 
 
 def helm_env(env: dict[str, str], workdir: Path) -> dict[str, str]:
-    """`env` with Helm's repository list, cache and plugins under the test's own directory."""
+    """`env` with Helm's repository list, cache and plugins under the test's own directory.
+
+    Even with `--repo`, Helm reads every repository its user has listed, and stops at one with no cached index.
+    """
     homes = {f"HELM_{kind}_HOME": str(workdir / "helm" / kind.lower()) for kind in ("CONFIG", "CACHE", "DATA")}
     return {**env, **homes}
 

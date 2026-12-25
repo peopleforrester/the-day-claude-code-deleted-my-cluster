@@ -15,6 +15,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
+from e2e.kit_falco import helm_env
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 KIT = REPO_ROOT / "guardrails-three-layer"
@@ -46,7 +47,7 @@ class Cluster:
         self.workdir = workdir
         self.kubeconfig = workdir / "kubeconfig"
         # Replaces any KUBECONFIG the caller has, so no command here can reach their context.
-        self.env = {**os.environ, "KUBECONFIG": str(self.kubeconfig)}
+        self.env = helm_env({**os.environ, "KUBECONFIG": str(self.kubeconfig)}, workdir)
 
     def run(self, *args: str, stdin: str | None = None, timeout: int = 60) -> Result:
         return subprocess.run(
