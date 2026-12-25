@@ -155,7 +155,8 @@ All six follow the same shape, match, exclude, validate-deny.
 - **`02-disallow-sensitive-hostpaths.yaml`**: blocks pods mounting
   `/var/lib/etcd`, `/etc/netplan`, `/etc/kubernetes`, `/`, `/proc`,
   `/sys`, container-runtime sockets. Directly addresses the incident
-  vector.
+  vector. It ignores extra slashes and `.` segments, so `//etc/` is
+  refused too.
 - **`03-pss-baseline.yaml`**: privileged containers, host namespaces
   (`hostNetwork`, `hostPID`, `hostIPC`), privilege escalation.
 - **`04-block-exec-kube-system.yaml`**: `kubectl exec` into protected

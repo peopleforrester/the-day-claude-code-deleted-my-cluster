@@ -25,35 +25,41 @@ spec:
     - name: pod-spec-is-new-or-changed
       expression: request.operation != 'UPDATE' || object.spec != oldObject.spec
   variables:
+    # Matched exactly, because ordinary pods mount paths below these directories.
     - name: forbiddenPaths
       expression: >-
         [
           '/',
           '/etc',
+          '/var',
+          '/var/lib',
+          '/var/run',
+          '/var/run/docker.sock',
+          '/var/run/containerd/containerd.sock'
+        ]
+    # Matched with everything below them.
+    - name: forbiddenTrees
+      expression: >-
+        [
           '/etc/kubernetes',
           '/etc/netplan',
           '/etc/cni',
-          '/var',
-          '/var/lib',
           '/var/lib/etcd',
           '/var/lib/kubelet',
           '/var/lib/docker',
           '/var/lib/containerd',
-          '/var/run',
-          '/var/run/docker.sock',
-          '/var/run/containerd/containerd.sock',
           '/proc',
           '/sys',
           '/root',
           '/home',
           '/boot'
         ]
-    # Falco reads these three from the host. Only its own service account gets them, in its own
+    # Falco reads these four from the host. Only its own service account gets them, in its own
     # namespace, and only where every container that mounts one does so read-only.
     - name: falcoPaths
       expression: >-
         request.namespace == 'falco' && object.spec.?serviceAccountName.orValue('') == 'falco'
-          ? ['/boot', '/etc', '/proc'] : []
+          ? ['/boot', '/etc', '/proc', '/sys/kernel'] : []
     - name: writableMounts
       expression: >-
         (object.spec.containers
@@ -62,17 +68,25 @@ spec:
           .map(c, c.?volumeMounts.orValue([])
             .filter(m, !m.?readOnly.orValue(false))
             .map(m, m.name))
-    - name: badPaths
+    # `path` drops empty and dot segments, so /etc/, //etc, /./etc and etc are all judged as /etc.
+    # Kubernetes itself refuses a hostPath with a '..' segment.
+    - name: hostPaths
       expression: >-
         object.spec.?volumes.orValue([])
           .filter(v, has(v.hostPath))
-          .filter(v, !(v.hostPath.path in variables.falcoPaths
-            && variables.writableMounts.all(names, !(v.name in names))))
-          .map(v, v.hostPath.path)
-          .filter(p, p in variables.forbiddenPaths
-            || p.matches('^/etc/kubernetes(/.*)?$')
-            || p.matches('^/var/lib/etcd(/.*)?$')
-            || p.matches('^/etc/netplan(/.*)?$'))
+          .map(v, {
+            'volume': string(v.name),
+            'written': string(v.hostPath.path),
+            'path': '/' + v.hostPath.path.split('/').filter(s, !(s in ['', '.'])).join('/')
+          })
+    - name: badPaths
+      expression: >-
+        variables.hostPaths
+          .filter(h, !(h.path in variables.falcoPaths
+            && variables.writableMounts.all(names, !(h.volume in names))))
+          .filter(h, h.path in variables.forbiddenPaths
+            || variables.forbiddenTrees.exists(tree, h.path == tree || h.path.startsWith(tree + '/')))
+          .map(h, h.written)
   validations:
     - expression: size(variables.badPaths) == 0
       message: >-

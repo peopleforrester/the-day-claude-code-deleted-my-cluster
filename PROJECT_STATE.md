@@ -440,3 +440,8 @@ mails on every Monday's run.
   Layer 3 files (#72). The config pins checkov 3.4.17, because 3.2.334 never
   finished on Python 3.15. `e2e/test_kit_pre_commit_live.py` runs every check
   (`decisions.md`)
+- 2026-12-25 the kit's Kyverno policy 02 refuses a listed host path however its
+  slashes and dots are spelled, and covers twelve directories with everything
+  below them (#74). Falco's exemption gained `/sys/kernel`, which its chart
+  mounts. `e2e/test_kit_layer2_live.py` tests a path under each directory
+  (`decisions.md`)

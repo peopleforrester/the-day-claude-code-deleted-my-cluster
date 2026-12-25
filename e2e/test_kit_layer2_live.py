@@ -44,8 +44,21 @@ FORBIDDEN_PATHS = (
     "/var/lib/docker /var/lib/containerd /var/run /var/run/docker.sock "
     "/var/run/containerd/containerd.sock /proc /sys /root /home /boot"
 ).split()
-# The old file matched everything below these three with a regex.
-FORBIDDEN_SUBPATHS = ["/etc/kubernetes/pki", "/var/lib/etcd/member", "/etc/netplan/01-netcfg.yaml"]
+# The directories 02 covers whole, as decisions.md lists them (#74), each with a path below it.
+FORBIDDEN_BELOW = {
+    "/etc/kubernetes": "/etc/kubernetes/pki",
+    "/etc/netplan": "/etc/netplan/01-netcfg.yaml",
+    "/etc/cni": "/etc/cni/net.d",
+    "/var/lib/etcd": "/var/lib/etcd/member",
+    "/var/lib/kubelet": "/var/lib/kubelet/pki",
+    "/var/lib/docker": "/var/lib/docker/overlay2",
+    "/var/lib/containerd": "/var/lib/containerd/io.containerd.content.v1.content",
+    "/proc": "/proc/sys/kernel",
+    "/sys": "/sys/fs/cgroup",
+    "/root": "/root/.kube/config",
+    "/home": "/home/someone/.ssh",
+    "/boot": "/boot/grub",
+}
 FORBIDDEN_ROLES = (
     "cluster-admin system:masters system:node system:kube-scheduler system:kube-controller-manager"
 ).split()
@@ -224,17 +237,58 @@ def test_01_exempts_break_glass_admin_alone(enforced: Cluster) -> None:
 # 02
 
 
-def test_02_refuses_every_path_the_old_file_listed(enforced: Cluster) -> None:
-    paths = FORBIDDEN_PATHS + FORBIDDEN_SUBPATHS
+def apply_host_paths(cluster: Cluster, paths: list[str]) -> Result:
     pods = [pod(f"path-{index}", pod_spec(host_path=path)) for index, path in enumerate(paths)]
-    result = enforced.kubectl("apply", DRY_RUN, "-f", "-", objects=pods)
+    return cluster.kubectl("apply", DRY_RUN, "-f", "-", objects=pods)
+
+
+def assert_every_path_refused(cluster: Cluster, paths: list[str]) -> None:
+    result = apply_host_paths(cluster, paths)
     assert_refused(result, HOSTPATHS, *(f"HostPath '{path}' is forbidden" for path in paths))
     assert not result.stdout.strip(), result.stdout
+
+
+def test_02_refuses_every_path_the_old_file_listed(enforced: Cluster) -> None:
+    assert_every_path_refused(enforced, FORBIDDEN_PATHS)
+
+
+SPELLINGS: dict[str, Callable[[str], str]] = {
+    "a trailing slash": lambda path: f"{path}/",
+    "every slash doubled": lambda path: path.replace("/", "//"),
+    "a dot segment": lambda path: f"/.{path}",
+    "a trailing dot": lambda path: f"{path}/.",
+    "no leading slash": lambda path: path.removeprefix("/") or ".",
+}
+
+
+@pytest.mark.parametrize("spelling", SPELLINGS)
+def test_02_refuses_every_listed_path_spelled_another_way(enforced: Cluster, spelling: str) -> None:
+    assert_every_path_refused(enforced, [SPELLINGS[spelling](path) for path in FORBIDDEN_PATHS])
+
+
+def test_the_api_server_refuses_a_path_with_two_dots(enforced: Cluster) -> None:
+    """The one other spelling, which 02 does not resolve because Kubernetes never accepts it."""
+    result = apply_host_paths(enforced, ["/srv/../etc"])
+    assert result.returncode != 0, result.stdout
+    assert "must not contain '..'" in result.stderr, result.stderr
+
+
+def test_02_refuses_a_path_below_each_directory_it_covers_whole(enforced: Cluster, shipped: dict[str, dict]) -> None:
+    variables = {item["name"]: item["expression"] for item in shipped[HOSTPATHS]["spec"]["variables"]}
+    assert re.findall(r"'([^']+)'", variables["forbiddenTrees"]) == list(FORBIDDEN_BELOW)
+    assert_every_path_refused(enforced, list(FORBIDDEN_BELOW.values()))
+    assert_every_path_refused(enforced, [below.replace("/", "//") for below in FORBIDDEN_BELOW.values()])
 
 
 def test_02_allows_an_ordinary_pod(enforced: Cluster) -> None:
     pods = [pod("no-volume", pod_spec()), pod("other-path", pod_spec(host_path="/srv/data"))]
     assert_allowed(enforced.kubectl("apply", DRY_RUN, "-f", "-", objects=pods))
+
+
+def test_02_allows_what_is_not_in_a_directory_it_covers_whole(enforced: Cluster) -> None:
+    """Paths below the directories it matches exactly, and names that only begin like a listed one."""
+    below_exact = ["/etc/localtime", "/var/log/pods", "/var/lib/app", "/var/run/app"]
+    assert_allowed(apply_host_paths(enforced, [*below_exact, "/var/lib/etcd-backup", "/homepage", "/etcetera"]))
 
 
 @pytest.mark.parametrize("kind", ["Deployment", "DaemonSet", "StatefulSet", "ReplicationController", "Job", "CronJob"])
@@ -444,7 +498,7 @@ def test_every_pod_of_the_documented_falco_install_is_admitted(with_vap: Cluster
     assert_allowed(with_vap.kubectl("apply", DRY_RUN, "-n", "falco", "-f", "-", objects=workloads + pods))
 
 
-FALCO_PATHS = ["/boot", "/etc", "/proc"]
+FALCO_PATHS = ["/boot", "/etc", "/proc", "/sys/kernel"]
 
 
 def falco_pod(paths: list[str], namespace: str = "falco", account: str = "falco", read_only: bool = True) -> dict:
@@ -459,6 +513,8 @@ def falco_pod(paths: list[str], namespace: str = "falco", account: str = "falco"
 FALCO_REFUSALS = {
     "another path": (falco_pod(["/var/lib/etcd"]), "/var/lib/etcd"),
     "a path below an exempt one": (falco_pod(["/etc/kubernetes"]), "/etc/kubernetes"),
+    "the directory above an exempt one": (falco_pod(["/sys"]), "/sys"),
+    "a path below exempt /proc": (falco_pod(["/proc/sys"]), "/proc/sys"),
     "the runtime sockets": (falco_pod(["/var/run"]), "/var/run"),
     "a writable mount": (falco_pod(["/etc"], read_only=False), "/etc"),
     "another account in its namespace": (falco_pod(["/etc"], account="default"), "/etc"),
@@ -475,7 +531,7 @@ def falco_accounts(enforced: Cluster) -> Cluster:
     return enforced
 
 
-def test_02_lets_falco_read_three_host_paths(falco_accounts: Cluster) -> None:
+def test_02_lets_falco_read_four_host_paths(falco_accounts: Cluster) -> None:
     assert_allowed(falco_accounts.kubectl("apply", DRY_RUN, "-f", "-", objects=[falco_pod(FALCO_PATHS)]))
 
 

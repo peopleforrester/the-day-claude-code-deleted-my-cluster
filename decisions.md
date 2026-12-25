@@ -1179,3 +1179,37 @@ GitHub.
 commits, so its next run needs another empty one.
 
 No dependency was added.
+
+## 2026-12-25 · Policy 02 judges the path a hostPath names, and covers twelve directories whole (#74)
+
+**Run on kind before the change,** the policy let listed paths through in each of
+these spellings: `/etc/`, `//etc`, `/./etc`, `/etc/.` and `etc`. The policy now
+drops empty and dot segments, and reads a path with no leading slash as if it had
+one, before it compares. The refusal still quotes the path as the pod wrote it. A
+`..` segment needs nothing here, because the API server refuses it.
+
+**These directories also cover everything below them:**
+
+- `/etc/kubernetes`, `/etc/netplan` and `/var/lib/etcd`, as before
+- `/etc/cni`
+- `/var/lib/kubelet`, `/var/lib/docker` and `/var/lib/containerd`
+- `/proc`, `/sys`, `/root`, `/home` and `/boot`
+
+**These are matched exactly:** `/`, `/etc`, `/var`, `/var/lib` and `/var/run`, and
+the two runtime sockets under `/var/run`. Ordinary pods mount paths such as
+`/etc/localtime` and `/var/log/pods`, so covering these whole would refuse them.
+In the twelve above, what makes the directory sensitive is below it: the kubelet's
+keys in `/var/lib/kubelet/pki`, SSH keys under `/home`.
+
+**The cost is more reports.** Storage drivers, device plugins and network plugins
+mount paths under `/var/lib/kubelet`, `/etc/cni` and `/sys`. Chart defaults skip
+those in `kube-system`. A reader who runs them elsewhere needs an exemption
+before `Deny`, and the Layer 2 README says so. A pod that mounts a directory
+under `/home` is reported too.
+
+**Falco's exemption gains `/sys/kernel`, read-only.** Its chart mounts that path,
+which exact matching never saw. This corrects "`/boot`, `/etc` and `/proc`" in the
+#67 entry above. Leaving `/sys` exact was rejected, because `/sys/kernel` and
+`/sys/fs/cgroup` would then be open to every pod.
+
+No dependency was added.

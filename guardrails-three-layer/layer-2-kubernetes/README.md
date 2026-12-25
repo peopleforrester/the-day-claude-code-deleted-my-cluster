@@ -163,8 +163,16 @@ neither. Falco drops the three when it loads the file, so they never fire.
 **What the rest of Layer 2 allows Falco.** `falco/values.yaml` runs Falco with
 five capabilities and no privileged container, so `vap/deny-privileged.yaml` and
 Kyverno policy 03 need no exemption. Policy 02 lets the `falco` service account
-in the `falco` namespace mount `/boot`, `/etc` and `/proc`, read-only. Anyone who
-can create pods in that namespace can use that, so give no agent access to it.
+in the `falco` namespace mount `/boot`, `/etc`, `/proc` and `/sys/kernel`,
+read-only. Anyone who can create pods in that namespace can use that, so give no
+agent access to it.
+
+**What policy 02 will report that you installed on purpose.** It covers
+`/etc/cni`, `/var/lib/kubelet` and `/sys` with everything below them. Storage
+drivers, GPU device plugins and network plugins mount paths there. Kyverno's
+default settings skip the ones in `kube-system`. Before you enforce, find the
+rest in the Audit week's reports. Give each an exemption by service account and
+namespace, like the one Falco has in the file.
 
 ---
 
