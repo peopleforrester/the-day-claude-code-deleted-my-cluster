@@ -73,7 +73,7 @@ and yamllint also report style findings in the kit's own scripts and workflows.
 
 | Hook         | Blocks                                                                 |
 |--------------|------------------------------------------------------------------------|
-| pre-commit   | `rm -rf`, `kubeadm reset`, `etcdctl --force-new-cluster`, AWS/GH/Slack keys, `mkfs`, chmod 777 / |
+| pre-commit   | `rm -rf`, `kubeadm reset`, `etcd --force-new-cluster` (and `etcdctl`), AWS/GH/Slack keys, `mkfs`, chmod 777 / |
 | commit-msg   | non-Conventional messages; AI-coauthored commits without `Reviewed-by` |
 | pre-push     | force-push to protected refs; gitleaks on push range                   |
 

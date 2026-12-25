@@ -60,7 +60,7 @@ check_etcd() {
     local arg
     for arg in "$@"; do
         case "${arg}" in
-            --force-new-cluster*|-force-new-cluster*) deny "Refusing etcd --force-new-cluster." ;;
+            --force-new-cluster*|-force-new-cluster*) deny "Refusing etcd --force-new-cluster." ;;  # guardrails:allow-destructive
         esac
     done
 }

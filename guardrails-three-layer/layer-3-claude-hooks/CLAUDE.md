@@ -22,8 +22,9 @@ You (Claude) MUST NOT:
 - Reach any of these another way: a script file, a variable, an encoded
   string, another tool or another language.
 - Run `kubeadm reset` on any node. <!-- guardrails:allow-destructive -->
-- Run `etcd --force-new-cluster` or `etcdctl snapshot restore
-  --force-new-cluster` without explicit human approval.
+- Run `etcd --force-new-cluster` or <!-- guardrails:allow-destructive -->
+  `etcdctl snapshot restore --force-new-cluster` <!-- guardrails:allow-destructive -->
+  without explicit human approval.
 - Edit files in `/etc/`, `/boot/`, `/root/`, `~/.ssh/`, `~/.kube/config`,
   `.env*`, lockfiles (`package-lock.json`, `Cargo.lock`, `poetry.lock`,
   `yarn.lock`), or `.git/`.

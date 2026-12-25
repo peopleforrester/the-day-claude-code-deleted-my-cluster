@@ -226,6 +226,6 @@ checks were still open at the end, and copying files cannot pass either:
 The Layer 2 score, and so the total, depends on whether `kubectl` reaches a
 cluster.
 
-**If your AI agent ever types `etcd --force-new-cluster` from now on: at
-least four different layers say no before the command runs.** That is the
-whole job.
+**If Claude Code tries to run `etcd --force-new-cluster` in this repo from now
+on, Layer 3 denies the call before the command runs. If the command is on a
+staged line, Layer 1 refuses the commit.** That is the whole job.

@@ -20,7 +20,7 @@ DESTRUCTIVE_PATTERNS=(
     'kubectl[[:space:]]+delete[[:space:]]+.*--all'
     'kubectl[[:space:]]+delete[[:space:]]+.*--force'
     'kubeadm[[:space:]]+reset'
-    'etcdctl?[[:space:]]+.*--force-new-cluster'
+    'etcd(ctl)?[[:space:]]+.*--force-new-cluster'
     'helm[[:space:]]+uninstall[[:space:]]+.*--no-hooks'
     'terraform[[:space:]]+destroy[[:space:]]+.*-auto-approve'
     'git[[:space:]]+push[[:space:]]+.*--force'

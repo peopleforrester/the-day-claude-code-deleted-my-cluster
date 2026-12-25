@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from tests.test_kit_clone_paths import CLONE_DIR, KIT, REPO_ROOT
+from tests.test_layer3_cluster_guard import _verdict
 
 START_HERE = KIT / "START_HERE.md"
 LAYER_1_README = KIT / "layer-1-git-ci" / "README.md"
@@ -211,6 +212,26 @@ def test_start_here_names_the_two_checks_the_kit_cannot_pass() -> None:
     assert set(bullets) == {BRANCH_PROTECTION, USER_SETTINGS}
     assert "GitHub" in bullets[BRANCH_PROTECTION]
     assert "user-level" in bullets[USER_SETTINGS]
+
+
+def test_the_closing_paragraph_names_only_the_layers_that_refuse_its_command(tmp_path: Path) -> None:
+    closing = START_HERE.read_text(encoding="utf-8").strip().split("\n\n")[-1]
+    command = "etcd --force-new-cluster"
+    assert re.findall(r"`(etcd[^`]*)`", closing) == [command]
+
+    shell = Shell(tmp_path, pre_commit=False)
+    shell.follow(documented(START_HERE, LAYER_1_HEADING))
+    (shell.repo / "recover.sh").write_text(f"{command}\n")
+    shell.ok("git add recover.sh")
+    before = shell.refs()
+    result = shell.run("git commit -m 'feat: recover etcd'")
+    assert result.returncode != 0, "Layer 1 let the commit through"
+    assert "x BLOCKED: Destructive pattern in recover.sh: etcd" in result.stderr
+    assert shell.refs() == before
+    assert _verdict(command) == "deny", "Layer 3 let the call through"
+
+    assert set(re.findall(r"\bLayer (\d)", closing)) == {"1", "3"}, closing
+    assert "layers" not in closing, f"a count of layers claims more than the two shown: {closing}"
 
 
 def test_every_layer_1_verify_step_is_the_one_start_here_gives(tmp_path: Path) -> None:

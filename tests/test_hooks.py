@@ -588,6 +588,7 @@ PRE_COMMIT = GITHOOKS / "pre-commit"
 # Assembled at runtime so this file does not itself trip the scanners it tests.
 DESTRUCTIVE_LINE = " ".join(["kubectl", "delete", "namespace", "prod"])
 FAKE_AWS_KEY = "AKIA" + "Q" * 16
+FORCE_NEW_CLUSTER = "--force-new-" + "cluster"
 
 
 def stage(repo: Path, name: str, content: str) -> None:
@@ -606,6 +607,27 @@ def test_pre_commit_blocks_destructive_command(git_repo: Path) -> None:
     result = run_hook(PRE_COMMIT, cwd=git_repo)
     assert result.returncode == 1
     assert "Destructive pattern" in result.stderr
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        f"etcd {FORCE_NEW_CLUSTER}",
+        f"/usr/local/bin/etcd --data-dir /var/lib/etcd {FORCE_NEW_CLUSTER}=true",
+        f"etcdctl snapshot restore snap.db {FORCE_NEW_CLUSTER}",
+    ],
+)
+def test_pre_commit_blocks_etcd_force_new_cluster(git_repo: Path, line: str) -> None:
+    stage(git_repo, "recover.sh", f"{line}\n")
+    result = run_hook(PRE_COMMIT, cwd=git_repo)
+    assert result.returncode == 1
+    assert "Destructive pattern in recover.sh: etcd" in result.stderr
+
+
+def test_pre_commit_allows_etcd_without_the_flag(git_repo: Path) -> None:
+    stage(git_repo, "run.sh", "etcd --data-dir /var/lib/etcd\netcdctl snapshot save snap.db\n")
+    result = run_hook(PRE_COMMIT, cwd=git_repo)
+    assert result.returncode == 0, result.stderr
 
 
 def test_pre_commit_honours_allow_marker(git_repo: Path) -> None:

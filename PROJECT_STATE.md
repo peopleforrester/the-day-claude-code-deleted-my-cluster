@@ -417,3 +417,6 @@ mails on every Monday's run.
   `e2e_rootful/` keeps the probe on and checks that the `kubeadm reset` rule
   fires. No declared command runs that suite, and it still needs a first pass
   on a host with rootful Docker (`decisions.md`)
+- 2026-12-25 the kit's Layer 1 pre-commit hook refuses `etcd --force-new-cluster`
+  (#71), which its pattern had missed, and `START_HERE.md` closes by naming
+  Layers 1 and 3, the two a test shows refusing that command (`decisions.md`)

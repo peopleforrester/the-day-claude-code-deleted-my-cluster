@@ -1047,3 +1047,20 @@ and the kit's rules, on Debian's 6.12 kernel. Its probe loaded, and a harmless
 `kubeadm` run with `reset` drew the EMERGENCY event on the host and in a container.
 
 No dependency was added.
+
+## 2026-12-25 · Layer 1 catches `etcd --force-new-cluster`, and the guide claims two layers (#71)
+
+**The pattern is fixed, and the claim is corrected too.** Layer 1's `etcdctl?`
+made only the last letter optional, so it never matched `etcd`. It is now
+`etcd(ctl)?`. This changes one of the patterns the #65 entry left alone.
+
+**`START_HERE.md` names Layers 1 and 3 and what each one refuses.** Layer 3 denies
+the Bash call. Layer 1 refuses a commit with the command on a staged line. Layer
+2 is left out: its Falco rule raises an alert once the process has started, and
+its admission policies never see a command run on a node.
+
+**Three more lines in the kit's Layer 3 files carry
+`guardrails:allow-destructive`.** With the pattern fixed, Layer 1 refused the
+guide's own Layer 3 commit until they did.
+
+No dependency was added.
