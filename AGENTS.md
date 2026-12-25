@@ -128,7 +128,7 @@ creates and deletes with a kubeconfig of its own, are accepted by Kyverno
 1.20.0, refuse their bad cases once set to `Deny`, admit every pod of the
 documented Falco install, and load in the CLI release `policy-check.yml` pins;
 and that workflow's conftest job, on the release it pins, passes a clean manifest
-and fails on a violation or a Rego error in the kit's policy;
+and fails on a violation of each rule in the kit's policy, or on a Rego error;
 and every check in the kit's `.pre-commit-config.yaml`, checkov included, passes on
 a repo holding only the installed kit files;
 and the Falco release the kit installs validates the kit's rules file and loads

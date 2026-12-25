@@ -1263,3 +1263,24 @@ condition. `e2e_rootful/` is the suite that checks the `kubeadm reset` alert, an
 its first pass is still open (#75).
 
 No dependency was added.
+
+## 2026-12-25 · The kit's conftest is 0.71.1 and its policy is Rego v1 (#77)
+
+This replaces "The pin stays at 0.56.0" in the #73 entry.
+
+**`policy-check.yml` installs conftest 0.71.1**, released 2026-10-06 and the latest
+on 2026-12-25. It carries OPA 1.21.1.
+
+**The six rules read `deny contains msg if`.** Nothing else in them changed. Conftest
+has read Rego v1 by default since 0.60.0. 0.59.0 refuses the file and 0.60.0 loads
+it, so the Layer 1 README names 0.60.0 as the oldest release that works.
+
+**`--rego-version v0` and `import rego.v1` were both rejected.** The flag would keep
+the old syntax in a file readers copy. The import only helps a conftest older than
+the pin.
+
+**The live suite breaks each rule once.** It had covered `hostPID` alone, and all six
+rules were rewritten. The same manifests passed on 0.56.0 with the old policy, so
+each rule still refuses what it did.
+
+No dependency was added.

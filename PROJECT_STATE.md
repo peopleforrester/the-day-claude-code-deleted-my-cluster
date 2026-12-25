@@ -455,3 +455,7 @@ mails on every Monday's run.
 - 2026-12-25 `three-layers.md` closes by naming Layers 1 and 3, the two a test
   shows refusing `kubeadm reset`, and the kit README's incident section says Layer 2
   raises an alert once the process has started (#76, `decisions.md`)
+- 2026-12-25 the kit's `policy-check.yml` pins conftest 0.71.1 and
+  `deny-destructive.rego` is in Rego v1 (#77), which needs conftest 0.60.0 or
+  later. `e2e/test_kit_conftest_live.py` breaks each of the six rules once
+  (`decisions.md`)

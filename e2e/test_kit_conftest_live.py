@@ -17,7 +17,33 @@ LAYER_1 = REPO_ROOT / "guardrails-three-layer" / "layer-1-git-ci"
 POLICY_CHECK = LAYER_1 / ".github" / "workflows" / "policy-check.yml"
 
 GOOD = "kind: Pod\nmetadata: {name: good}\nspec: {containers: [{name: app}]}\n"
-BAD = "kind: Pod\nmetadata: {name: bad}\nspec: {hostPID: true, containers: [{name: app}]}\n"
+VIOLATIONS = {
+    "terminating-namespace": (
+        "kind: Namespace\nmetadata: {name: kube-system, deletionTimestamp: '2026-01-01T00:00:00Z'}\n",
+        'Refusing to delete protected namespace "kube-system"',
+    ),
+    "root-container": (
+        "kind: Deployment\nmetadata: {name: bad}\nspec: {template: {spec: {containers: [{name: app}]}}}\n",
+        'Container "app" must set securityContext.runAsNonRoot=true',
+    ),
+    "privileged": (
+        "kind: Pod\nmetadata: {name: bad}\n"
+        "spec: {containers: [{name: app, securityContext: {privileged: true}}]}\n",
+        'Container "app" runs privileged; forbidden.',
+    ),
+    "host-network": (
+        "kind: Pod\nmetadata: {name: bad}\nspec: {hostNetwork: true, containers: [{name: app}]}\n",
+        "hostNetwork: true is forbidden.",
+    ),
+    "host-pid": (
+        "kind: Pod\nmetadata: {name: bad}\nspec: {hostPID: true, containers: [{name: app}]}\n",
+        "hostPID: true is forbidden.",
+    ),
+    "host-ipc": (
+        "kind: Pod\nmetadata: {name: bad}\nspec: {hostIPC: true, containers: [{name: app}]}\n",
+        "hostIPC: true is forbidden.",
+    ),
+}
 
 
 def run_step(name: str, cwd: Path, bin_dir: Path) -> subprocess.CompletedProcess[str]:
@@ -63,12 +89,15 @@ def test_a_clean_manifest_passes(repo: Path, bin_dir: Path) -> None:
     assert re.search(r"[1-9]\d* tests?, [1-9]\d* passed", result.stdout), result.stdout
 
 
-def test_a_violation_fails_and_is_printed(repo: Path, bin_dir: Path) -> None:
+@pytest.mark.parametrize(("manifest", "message"), VIOLATIONS.values(), ids=VIOLATIONS.keys())
+def test_each_rule_fails_and_prints_its_violation(repo: Path, bin_dir: Path, manifest: str, message: str) -> None:
+    """One manifest per deny rule, each breaking that rule and no other."""
     (repo / "manifests").mkdir()
-    (repo / "manifests" / "bad.yaml").write_text(BAD, encoding="utf-8")
+    (repo / "manifests" / "bad.yaml").write_text(manifest, encoding="utf-8")
     result = run_step("run", repo, bin_dir)
     assert result.returncode != 0, result.stdout
-    assert "hostPID: true is forbidden." in result.stdout
+    assert message in result.stdout
+    assert re.search(r"\b1 failure\b", result.stdout), result.stdout
 
 
 def test_a_rego_error_fails_and_is_printed(repo: Path, bin_dir: Path) -> None:

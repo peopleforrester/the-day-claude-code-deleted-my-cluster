@@ -1,7 +1,7 @@
 package main
 
 # Deny deletion of protected system namespaces.
-deny[msg] {
+deny contains msg if {
     input.kind == "Namespace"
     protected := {"kube-system", "kube-public", "kube-node-lease", "default", "kyverno", "argocd", "flux-system"}
     protected[input.metadata.name]
@@ -10,7 +10,7 @@ deny[msg] {
 }
 
 # Deny Deployment containers that do not explicitly set runAsNonRoot.
-deny[msg] {
+deny contains msg if {
     input.kind == "Deployment"
     container := input.spec.template.spec.containers[_]
     not container.securityContext.runAsNonRoot
@@ -18,7 +18,7 @@ deny[msg] {
 }
 
 # Deny privileged containers anywhere.
-deny[msg] {
+deny contains msg if {
     input.kind == "Pod"
     container := input.spec.containers[_]
     container.securityContext.privileged == true
@@ -26,17 +26,17 @@ deny[msg] {
 }
 
 # Deny host namespace sharing.
-deny[msg] {
+deny contains msg if {
     input.kind == "Pod"
     input.spec.hostNetwork == true
     msg := "hostNetwork: true is forbidden."
 }
-deny[msg] {
+deny contains msg if {
     input.kind == "Pod"
     input.spec.hostPID == true
     msg := "hostPID: true is forbidden."
 }
-deny[msg] {
+deny contains msg if {
     input.kind == "Pod"
     input.spec.hostIPC == true
     msg := "hostIPC: true is forbidden."

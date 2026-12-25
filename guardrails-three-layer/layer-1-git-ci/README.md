@@ -31,7 +31,7 @@ terraform/branch-protection.tf      GitHub ruleset as code (preferred)
     policy-check.yml                conftest (OPA/Rego), kyverno CLI validation
     pr-validation.yml               title, AI-content detection, tamper-check
     merge-queue.yml                 merge_group all-green gate
-policy/deny-destructive.rego        example OPA/Rego policy
+policy/deny-destructive.rego        example OPA/Rego policy, in Rego v1 (conftest 0.60.0 or later)
 ```
 
 ## Install
