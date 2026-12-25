@@ -87,7 +87,13 @@ if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
         repo_slug="$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null || true)"
         if [[ -n "${repo_slug}" ]]; then
-            if gh api "repos/${repo_slug}/branches/main/protection" >/dev/null 2>&1; then
+            # Path A sets classic protection. Path B sets a ruleset, which GitHub
+            # lists on its own endpoint, open to anyone who can read the repo.
+            # Either rule below refuses a direct push. A ruleset with neither, such
+            # as one that only requests a Copilot review, does not count.
+            rule_types="$(gh api --paginate "repos/${repo_slug}/rules/branches/main" -q '.[].type' 2>/dev/null || true)"
+            if gh api "repos/${repo_slug}/branches/main/protection" >/dev/null 2>&1 \
+                || grep -qxE 'pull_request|required_status_checks' <<< "${rule_types}"; then
                 check l1 "branch protection active on main" ok "${repo_slug}"
             else
                 check l1 "branch protection active on main" fail "see START_HERE.md minute 20-25"

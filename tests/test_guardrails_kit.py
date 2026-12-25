@@ -1,14 +1,17 @@
-# ABOUTME: Behavioral tests for the guardrails kit's bin/ scripts, run against a stubbed kubectl.
-# ABOUTME: Covers the checks that once piped kubectl into grep -q under pipefail and misread on SIGPIPE (#34).
+# ABOUTME: Behavioral tests for the guardrails kit's bin/ scripts, run against a stubbed kubectl and gh.
+# ABOUTME: Covers the checks that once misread on SIGPIPE (#34), and branch protection set by either path of the guide (#82).
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
+
+from tests.kit_branch_protection import ruleset_rules
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 KIT_BIN = REPO_ROOT / "guardrails-three-layer" / "bin"
@@ -204,3 +207,71 @@ def test_evaluate_reaches_the_cluster_admin_audit(evaluation: str) -> None:
     # Reached only when both the can-i listing and the cluster-admin role
     # read as present.
     assert verdict(evaluation, "cluster-admin bindings audited") == "?"
+
+
+BRANCH_PROTECTION = "branch protection active on main"
+
+# Answers as GitHub does: a refused call prints its JSON error on stdout and exits 1.
+# The real jq reads the filter that follows -q, as gh's own does.
+GH_STUB = """#!/usr/bin/env bash
+answer() {
+    if [[ ! -f "$1" ]]; then
+        echo '{"message":"Branch not protected","status":"404"}'
+        exit 1
+    fi
+    if [[ "$filter" ]]; then jq -r "$filter" "$1"; else cat "$1"; fi
+}
+filter=""
+args=("$@")
+for i in "${!args[@]}"; do
+    [[ "${args[$i]}" == -q ]] && filter="${args[$((i + 1))]}"
+done
+case "$*" in
+    "auth status") exit 0 ;;
+    "repo view --json nameWithOwner"*) echo owner/name ;;
+    "api "*"repos/owner/name/branches/main/protection"*) answer "$OUT/classic.json" ;;
+    "api "*"repos/owner/name/rules/branches/main"*) answer "$OUT/rules.json" ;;
+    *) exit 1 ;;
+esac
+"""
+
+
+def branch_protection(tmp_path: Path, classic: dict[str, object] | None, rules: list[str] | None) -> str:
+    """evaluate.sh's branch protection line when GitHub holds this for main.
+
+    `classic` is None where the branch has no classic protection, and `rules` is
+    None where GitHub refuses the rules call.
+    """
+    bindir = stub_kubectl(tmp_path, "", {})
+    (bindir / "gh").write_text(GH_STUB)
+    if classic is not None:
+        (bindir / "classic.json").write_text(json.dumps(classic))
+    if rules is not None:
+        (bindir / "rules.json").write_text(json.dumps([{"type": rule} for rule in rules]))
+    repo = tmp_path / "repo"
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    result = run(EVALUATE, bindir, cwd=repo, home=tmp_path, env={"OUT": str(bindir)})
+    assert result.returncode == 0, result.stderr
+    return verdict(result.stdout, BRANCH_PROTECTION)
+
+
+def test_evaluate_passes_a_main_protected_only_by_the_kits_ruleset(tmp_path: Path) -> None:
+    assert branch_protection(tmp_path, classic=None, rules=sorted(ruleset_rules())) == "PASS"
+
+
+def test_evaluate_passes_a_main_protected_by_path_a(tmp_path: Path) -> None:
+    assert branch_protection(tmp_path, classic={"enforce_admins": {"enabled": True}}, rules=[]) == "PASS"
+
+
+@pytest.mark.parametrize(
+    "rules",
+    [[], None, ["copilot_code_review"], ["deletion", "non_fast_forward"]],
+    ids=["no-rules", "rules-refused", "review-bot-only", "direct-push-allowed"],
+)
+def test_evaluate_misses_a_main_that_takes_a_direct_push(tmp_path: Path, rules: list[str] | None) -> None:
+    assert branch_protection(tmp_path, classic=None, rules=rules) == "MISS"
+
+
+@pytest.mark.parametrize("rule", ["pull_request", "required_status_checks"])
+def test_evaluate_passes_either_rule_that_refuses_a_direct_push(tmp_path: Path, rule: str) -> None:
+    assert branch_protection(tmp_path, classic=None, rules=[rule]) == "PASS"

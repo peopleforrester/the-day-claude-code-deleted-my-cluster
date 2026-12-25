@@ -480,3 +480,5 @@ mails on every Monday's run.
   under `/run` as well as `/var/run`, and containerd's directory with everything
   below it (#80). Falco's exemption gained `/run/containerd`, writable, because its
   chart mounts it that way (`decisions.md`)
+- 2026-12-25 the kit's `evaluate.sh` passes branch protection set by a ruleset, which
+  Path B uses, as well as Path A's classic protection (#82, `decisions.md`)

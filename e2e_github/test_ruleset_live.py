@@ -19,6 +19,7 @@ from e2e_github.test_branch_protection_live import (
     pushed_repo,
 )
 from tests.kit_branch_protection import RULESET, name_repository, path_b, ruleset_checks, ruleset_rules
+from tests.test_kit_empty_repo_install import BIN, BRANCH_PROTECTION, verdicts
 
 VARIABLE = "KIT_EMPTY_TERRAFORM_REPO"
 REQUIRED = sorted(name for name, _ in ruleset_checks())
@@ -48,6 +49,13 @@ def test_terraform_apply_exits_0_and_puts_the_ruleset_on_main(repo: GitHubRepo) 
     ]
     assert sorted(contexts) == sorted(ruleset_checks())
     print(f"private: {repo.private}; terraform apply exited 0; main has the rules {sorted(live)}")
+
+
+def test_evaluate_passes_branch_protection_set_by_the_ruleset_alone(repo: GitHubRepo) -> None:
+    classic = repo.run(f"gh api repos/{repo.slug}/branches/main/protection")
+    assert classic.returncode != 0 and "HTTP 404" in classic.stderr, classic.stdout + classic.stderr
+    report = repo.ok(f"'{BIN / 'evaluate.sh'}'")
+    assert verdicts(report, 1)[BRANCH_PROTECTION] == "PASS", report
 
 
 @pytest.fixture(scope="module")

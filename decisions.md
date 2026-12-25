@@ -1395,3 +1395,26 @@ containerd and CRI engines was rejected too, because Falco would lose container 
 name, so they are a follow-up. Falco's chart mounts both directories.
 
 No dependency was added.
+
+## 2026-12-25 · `evaluate.sh` counts a ruleset that refuses a direct push (#82)
+
+The script read GitHub's classic protection endpoint alone, so `main` protected by
+Path B's ruleset scored MISS. It now reads `rules/branches/main` as well.
+
+**A ruleset counts when it has a `pull_request` or `required_status_checks` rule.**
+Each refuses a direct push, which is what the guide's step is for. Accepting any rule
+was rejected: on this day the default branch of `cli/cli` listed one rule,
+`copilot_code_review`, which refuses nothing. Requiring all of the kit's own rules was
+rejected too, because a reader may protect `main` with a ruleset they already had.
+
+**The classic endpoint still counts on any answer.** That is how Path A was scored
+before, and it has not changed.
+
+**A rules call that GitHub refuses scores MISS,** as a refused classic call does.
+
+**Checked on GitHub, read only.** The script scored PASS for `github/docs` and
+`integrations/terraform-provider-github`, whose `main` lists both rules and gives no
+classic protection, and MISS for this repo, which has neither. The kit's own ruleset
+has not been applied to a repo yet. `e2e_github/test_ruleset_live.py` now scores it there.
+
+No dependency was added.

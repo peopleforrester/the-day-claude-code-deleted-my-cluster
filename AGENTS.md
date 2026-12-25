@@ -160,8 +160,9 @@ branch protection. A second pull request adds a privileged pod, which `checkov`
 must fail. Results must reach code scanning on a public repo, and the upload must
 be skipped on a private one, so give it a private repo without Code Security. Path B's is
 `KIT_EMPTY_TERRAFORM_REPO=owner/name uv run pytest -q -rP e2e_github/test_ruleset_live.py`.
-It runs `terraform apply` on the kit's ruleset, opens a pull request, and checks that
-GitHub matched all six required checks to the jobs that ran and that each passed. It
+It runs `terraform apply` on the kit's ruleset, checks that `evaluate.sh` passes branch
+protection, opens a pull request, and checks that GitHub matched all six required
+checks to the jobs that ran and that each passed. It
 needs `terraform` too, and has not yet been run to a pass (`decisions.md`, #78).
 Both push and change settings, so each
 refuses a repo that has any commit, and nothing runs them on a schedule. They need
