@@ -259,15 +259,17 @@ that stays running even when Kyverno is down. See
 
 ### Falco: catching what admission cannot see
 
-Kyverno sees API-server traffic. **Falco sees syscalls and audit events.**
+Kyverno sees API-server traffic. **Falco sees syscalls.**
 The incident's `kubeadm reset` on a node,
 `etcdctl --force-new-cluster`, `netplan apply`, `rm -rf /var/lib/etcd`,
-none of these pass through the API server. Only Falco (via its eBPF driver
-on the node, plus the `k8saudit` plugin for API events) catches them.
+none of these pass through the API server. Only Falco, through its eBPF driver
+on the node, catches them. With its `k8saudit` plugin Falco can read API audit
+events too, which the kit does not set up.
 
 The full rule set is in
 [`./layer-2-kubernetes/falco/falco-rules-ai-agent.yaml`](./layer-2-kubernetes/falco/falco-rules-ai-agent.yaml).
-Key rules:
+These nine are live after the
+[documented install](./layer-2-kubernetes/README.md#install):
 
 - `AI Agent Ran kubeadm reset` (EMERGENCY)
 - `AI Agent Destructive etcdctl or etcd Invocation` (EMERGENCY)
@@ -278,13 +280,18 @@ Key rules:
 - `Container Runtime Socket Accessed From Container` (CRITICAL)
 - `ServiceAccount Token Read By Unexpected Process` (CRITICAL)
 - `AI Agent Recursive Force Delete` (EMERGENCY)
-- `Pod Deleted In Kubernetes System Namespace` (CRITICAL): audit source
-- `Exec Into Kubernetes System Pod` (CRITICAL): audit source
+
+These three are not live after it. They need the `k8saudit` plugin, and Falco
+drops them when it loads the file without it:
+
+- `Pod Deleted In Kubernetes System Namespace` (CRITICAL)
+- `Exec Into Kubernetes System Pod` (CRITICAL)
 - `Privileged Pod Created At Runtime` (CRITICAL): backstop for Kyverno bypass
 
-Wire kube-apiserver's audit webhook to Falco's `:9765/k8s-audit` (the
-k8saudit plugin), and pair Falco with **Falco Talon** to auto-remediate:
-quarantine-label a pod, attach a deny-all NetworkPolicy, page on-call.
+To turn them on, load the k8saudit plugin and wire kube-apiserver's audit
+webhook to its `:9765/k8s-audit`. The kit ships neither step. Pair Falco with
+**Falco Talon** to auto-remediate: quarantine-label a pod, attach a deny-all
+NetworkPolicy, page on-call.
 That transforms detection into response inside seconds.
 
 ---

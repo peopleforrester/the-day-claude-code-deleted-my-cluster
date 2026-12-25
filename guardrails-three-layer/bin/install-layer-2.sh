@@ -67,8 +67,10 @@ Layer 2 core applied in Audit mode.
 Next steps:
 
   1) Install Falco if you haven't:
-       helm install falco falcosecurity/falco -n falco --create-namespace \
-         --values layer-2-kubernetes/falco/values.yaml
+       helm repo add falcosecurity https://falcosecurity.github.io/charts
+       helm install falco falcosecurity/falco -n falco --create-namespace --version 9.2.2 \
+         --values layer-2-kubernetes/falco/values.yaml \
+         --set-file 'customRules.falco-rules-ai-agent\.yaml=layer-2-kubernetes/falco/falco-rules-ai-agent.yaml'
 
   2) Watch PolicyReports for one week to check for false positives:
        kubectl get policyreports -A -w

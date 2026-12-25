@@ -7,7 +7,7 @@ Two halves:
 
 - **Admission time.** Kyverno (or OPA/Gatekeeper) intercepts writes at the
   API server. Blocks `kubectl delete ns kube-system` before etcd is touched.
-- **Runtime.** Falco watches syscalls and audit events. Catches host-level
+- **Runtime.** Falco watches syscalls. Catches host-level
   actions the API server never saw (`kubeadm reset` over SSH on a node,
   `etcd --force-new-cluster`, `netplan apply`, `rm -rf /var/lib/etcd`).
 
@@ -36,7 +36,7 @@ vap/
   deny-privileged.yaml                      ValidatingAdmissionPolicy (built-in, K8s 1.30+)
 falco/
   falco-rules-ai-agent.yaml                 custom rules for the incident pattern
-  values.yaml                               Helm values with modern_ebpf + falcosidekick
+  values.yaml                               Helm values with modern_ebpf + falcosidekick; does not carry the rules
 ```
 
 ---
@@ -57,9 +57,19 @@ helm upgrade --install kyverno kyverno/kyverno -n kyverno \
   --set admissionController.container.resources.limits.memory=1Gi
 
 kubectl create ns falco 2>/dev/null || true
-helm upgrade --install falco falcosecurity/falco -n falco \
-  --values falco/values.yaml
+helm upgrade --install falco falcosecurity/falco -n falco --version 9.2.2 \
+  --values falco/values.yaml \
+  --set-file 'customRules.falco-rules-ai-agent\.yaml=falco/falco-rules-ai-agent.yaml'
 ```
+
+Chart 9.2.2 is Falco 0.45.2. The `--set-file` line loads the kit's own rules.
+Without it Falco runs with its stock rules alone, and nothing says so.
+[Which of the kit's Falco rules are live](#which-of-the-kits-falco-rules-are-live)
+lists what you get.
+
+Falco needs a kernel with BTF and real root on the node, which includes the
+machine under a kind cluster: its eBPF probe does not load under rootless Docker
+or Podman.
 
 **Apply the policies in Audit mode first (one week), then Enforce:**
 
@@ -113,10 +123,48 @@ EOF
 **Falco destructive-command trip:**
 
 ```bash
-# On a node Falco covers, run:
-kubeadm reset  # DO NOT actually confirm 'y' on a real cluster
-# Falco should emit EMERGENCY: kubeadm reset executed.
+# On a node Falco covers. The program is a copy of `true` named kubeadm, so nothing is reset.
+mkdir ~/falco-check && cp "$(command -v true)" ~/falco-check/kubeadm
+~/falco-check/kubeadm reset falco-check-1
+rm -r ~/falco-check
+
+# From wherever you run kubectl:
+kubectl -n falco logs -l app.kubernetes.io/name=falco -c falco --tail=-1 | grep falco-check-1
+# A JSON line whose output reads:
+# EMERGENCY: kubeadm reset executed (user=... cmd=kubeadm reset falco-check-1 parent=bash)
 ```
+
+---
+
+## Which of the kit's Falco rules are live
+
+`falco/falco-rules-ai-agent.yaml` holds twelve rules. The install above makes
+nine of them live. The other three need more than the kit installs.
+
+| Rule | Priority | After the install above |
+|---|---|---|
+| AI Agent Ran kubeadm reset | EMERGENCY | live |
+| AI Agent Destructive etcdctl or etcd Invocation | EMERGENCY | live |
+| AI Agent Modified Netplan Configuration | CRITICAL | live |
+| Unauthorized Access to etcd Data Directory | CRITICAL | live |
+| Static Pod Manifest Modified | CRITICAL | live |
+| Shell Spawned In Kubernetes System Pod | CRITICAL | live |
+| Container Runtime Socket Accessed From Container | CRITICAL | live |
+| ServiceAccount Token Read By Unexpected Process | CRITICAL | live |
+| AI Agent Recursive Force Delete | EMERGENCY | live |
+| Pod Deleted In Kubernetes System Namespace | CRITICAL | not live: needs the k8saudit plugin |
+| Exec Into Kubernetes System Pod | CRITICAL | not live: needs the k8saudit plugin |
+| Privileged Pod Created At Runtime | CRITICAL | not live: needs the k8saudit plugin |
+
+The last three read Kubernetes audit events. They need Falco's `k8saudit` plugin
+and a kube-apiserver configured to send its audit log to it, and the kit sets up
+neither. Falco drops the three when it loads the file, so they never fire.
+
+**What the rest of Layer 2 allows Falco.** `falco/values.yaml` runs Falco with
+five capabilities and no privileged container, so `vap/deny-privileged.yaml` and
+Kyverno policy 03 need no exemption. Policy 02 lets the `falco` service account
+in the `falco` namespace mount `/boot`, `/etc` and `/proc`, read-only. Anyone who
+can create pods in that namespace can use that, so give no agent access to it.
 
 ---
 

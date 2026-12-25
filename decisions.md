@@ -986,3 +986,55 @@ for its full five minutes before the chart's first pre-install hook here. The
 cause was not found.
 
 No dependency was added.
+
+## 2026-12-25 · The kit's Falco install loads its rules and fits beside Layer 2 (#67)
+
+Chart 9.2.2, Falco 0.45.2, the current release on 2026-12-25.
+
+**The refusal the issue read was real.** With the VAP applied, the chart's
+DaemonSet under the old values got no pod: `Privileged containers are not
+allowed`.
+
+**Falco no longer runs privileged, so the VAP and policy 03 have no exemption.**
+The values use the chart's `leastPrivileged` mode and set
+`allowPrivilegeEscalation: false` on each container. The mode's four
+capabilities were not enough: at `kernel.perf_event_paranoid` 3, Debian's
+default, the probe failed with `perf_event_open() failed: Permission denied`.
+The chart has the same report from Ubuntu (falcosecurity/charts#921). Adding
+`SYS_ADMIN` fixed it. Asking readers to lower that setting on every node was
+rejected, because it loosens the node for every process. `SYS_ADMIN` is a wide
+capability, so this is less than a privileged container and still a lot.
+
+**Policy 02 has one exemption.** The `falco` service account in the `falco`
+namespace may mount `/boot`, `/etc` and `/proc`, and only where each mount is
+read-only. The chart declares all three volumes and offers no way to drop them
+with this driver. Exempting the namespace was rejected, since it would open every
+path to every pod there. Turning off the chart's Docker and Podman engines
+removed a fourth path, `/var/run`; container names now come from containerd or
+CRI-O alone. The exemption depends on the release name and the namespace both
+being `falco`, and the documents say so.
+
+**The rules load through `--set-file`.** Pasting them into `values.yaml` would make
+a second copy. The cost is that a reader who drops that line gets a Falco without
+the kit's rules and no warning, which each document says. The three install
+commands now pin the chart, because the tests take the Falco version from it.
+
+**`rule_matching` is `all`.** Falco's default reports the first match only, and its
+stock rules come first. In a container, `Drop and execute new binary in
+container` hid the kit's EMERGENCY for the same command. The setting costs some
+CPU, and one event can now raise two alerts.
+
+**The three audit rules stay in the file,** in a last section with their macros.
+Falco drops them without the k8saudit plugin and accepts all twelve with it.
+The kit's `open_write` and `open_read` replace the stock macros of the same
+names, so they now match them, failed opens left out.
+
+**The live Falco suite is in `e2e_rootful/`, outside the E2E command.** Falco's
+probe needs real root. Run slots and the heavy gate have rootless podman, where
+Falco exits with `ring buffer map type is not supported`. In `e2e/` the suite
+would keep every promotion red. What a rootless host can check stays in `e2e/`:
+Falco's validation of the file, the list of rules it loads, and whether its
+pods are admitted. The suite was run in a QEMU guest with rootful Docker,
+on Debian's 6.12 kernel, with longer timeouts because the guest was emulated.
+
+No dependency was added.

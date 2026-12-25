@@ -6,26 +6,20 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
-import tempfile
 import textwrap
-import time
-import uuid
 from collections.abc import Callable, Iterator
-from pathlib import Path
 
 import pytest
+from kit_cluster import KIT, LAYER_2, POLICY_DIR, Cluster, Result, container, kit_cluster, pod, pod_spec, wait_until
+from kit_falco import README, falco_install, helm_env, readme_falco_steps
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
-KIT = REPO_ROOT / "guardrails-three-layer"
-POLICY_DIR = KIT / "layer-2-kubernetes" / "kyverno"
+VAP = LAYER_2 / "vap" / "deny-privileged.yaml"
 POLICY_CHECK = KIT / "layer-1-git-ci" / ".github" / "workflows" / "policy-check.yml"
 
-TOOLS = ("docker", "kind", "kubectl", "helm")
-CHART_REPO = "https://kyverno.github.io/kyverno/"
-CHART_VERSION = "3.10.0"  # Kyverno 1.20.0
-KYVERNO_IMAGE_TAG = "v1.20.0"
+KYVERNO_IMAGE_TAG = "v1.20.0"  # what the chart in kit_cluster.py installs
 
 VPOL = "validatingpolicies.policies.kyverno.io"
 NAMESPACES = "protect-system-namespaces"
@@ -60,87 +54,6 @@ DRY_RUN = "--dry-run=server"
 BREAK_GLASS = ("--as=break-glass-admin", "--as-group=system:masters")
 OTHER_ADMIN = ("--as=someone-else", "--as-group=system:masters")
 
-Result = subprocess.CompletedProcess[str]
-
-
-def require_tools() -> None:
-    missing = [tool for tool in TOOLS if not shutil.which(tool)]
-    if missing:
-        pytest.fail(f"not on PATH: {', '.join(missing)}. This test builds a kind cluster and needs {', '.join(TOOLS)}.")
-    info = subprocess.run(["docker", "info"], capture_output=True, text=True, timeout=60)
-    if info.returncode != 0:
-        pytest.fail(f"docker is not available, and kind needs it: `docker info` said {info.stderr.strip()!r}")
-
-
-class Cluster:
-    """A kind cluster reached only through a kubeconfig file of its own."""
-
-    def __init__(self, workdir: Path) -> None:
-        self.name = f"kit-layer2-{uuid.uuid4().hex[:8]}"
-        self.node = f"{self.name}-control-plane"
-        self.workdir = workdir
-        self.kubeconfig = workdir / "kubeconfig"
-        # Replaces any KUBECONFIG the caller has, so no command here can reach their context.
-        self.env = {**os.environ, "KUBECONFIG": str(self.kubeconfig)}
-
-    def run(self, *args: str, stdin: str | None = None, timeout: int = 60) -> Result:
-        return subprocess.run(
-            args, input=stdin, env=self.env, cwd=self.workdir, capture_output=True, text=True, timeout=timeout
-        )
-
-    def must(self, *args: str, stdin: str | None = None, timeout: int = 60) -> str:
-        result = self.run(*args, stdin=stdin, timeout=timeout)
-        assert result.returncode == 0, f"{' '.join(args)} exited {result.returncode}:\n{result.stdout}{result.stderr}"
-        return result.stdout
-
-    def kubectl(self, *args: str, objects: list[dict] | None = None) -> Result:
-        stdin = None if objects is None else json.dumps({"apiVersion": "v1", "kind": "List", "items": objects})
-        return self.run("kubectl", *args, stdin=stdin)
-
-    def create(self) -> None:
-        self.must("kind", "create", "cluster", "--name", self.name, "--kubeconfig", str(self.kubeconfig), timeout=600)
-        # Helm 4.2.1's default wait sat out its whole timeout before the chart's first hook.
-        self.must(
-            *("helm", "install", "kyverno", "kyverno", "--repo", CHART_REPO, "--version", CHART_VERSION),
-            *("--namespace", "kyverno", "--create-namespace", "--wait=legacy", "--timeout", "5m"),
-            timeout=360,
-        )
-
-    def delete(self) -> None:
-        self.must("kind", "delete", "cluster", "--name", self.name, "--kubeconfig", str(self.kubeconfig), timeout=180)
-
-
-@pytest.fixture(scope="module")
-def cluster() -> Iterator[Cluster]:
-    require_tools()
-    (REPO_ROOT / "tmp").mkdir(exist_ok=True)
-    workdir = Path(tempfile.mkdtemp(prefix="kit-layer2-", dir=REPO_ROOT / "tmp"))
-    made = Cluster(workdir)
-    try:
-        made.create()
-        yield made
-    finally:
-        try:
-            made.delete()
-        finally:
-            shutil.rmtree(workdir)
-
-
-def container(image: str = "example.invalid/none", **security: object) -> dict:
-    return {"name": "c", "image": image, "securityContext": {"allowPrivilegeEscalation": False, **security}}
-
-
-def pod_spec(*containers: dict, host_path: str | None = None, **fields: object) -> dict:
-    spec: dict = {"containers": list(containers) or [container()], **fields}
-    if host_path is not None:
-        spec["volumes"] = [{"name": "host", "hostPath": {"path": host_path}}]
-    return spec
-
-
-def pod(name: str, spec: dict) -> dict:
-    return {"apiVersion": "v1", "kind": "Pod", "metadata": {"name": name, "namespace": "default"}, "spec": spec}
-
-
 def controller(kind: str, name: str, spec: dict) -> dict:
     """A pod controller around a pod spec, with no replicas where the kind has them."""
     api_version = {"ReplicationController": "v1", "Job": "batch/v1", "CronJob": "batch/v1"}.get(kind, "apps/v1")
@@ -165,6 +78,12 @@ def controller(kind: str, name: str, spec: dict) -> dict:
     }
 
 
+@pytest.fixture(scope="module")
+def cluster() -> Iterator[Cluster]:
+    with kit_cluster() as made:
+        yield made
+
+
 def names_policy(text: str, policy: str) -> bool:
     """Kyverno's webhook writes `Policy <name> failed`; the API server names the policy Kyverno generated from it."""
     name = re.escape(policy)
@@ -180,13 +99,6 @@ def assert_refused(result: Result, policy: str, *texts: str) -> None:
 
 def assert_allowed(result: Result) -> None:
     assert result.returncode == 0, f"refused: {result.stderr}"
-
-
-def wait_until(what: str, check: Callable[[], bool], seconds: int = 60) -> None:
-    deadline = time.monotonic() + seconds
-    while not check():
-        assert time.monotonic() < deadline, f"{what}: not within {seconds}s"
-        time.sleep(1)
 
 
 def label(cluster: Cluster, namespace: str, *who: str) -> Result:
@@ -475,3 +387,101 @@ def test_policy_check_runs_the_files_through_its_pinned_cli(cluster: Cluster) ->
 
     broken = step(pod("good", pod_spec()), broken_policy=True)
     assert broken.returncode != 0, "a policy file the CLI cannot read passed the job: " + broken.stdout
+
+
+# Falco beside the rest of Layer 2. Its own tests are in test_kit_falco_rules.py and, for what
+# needs a kernel it can load a probe into, e2e_rootful/.
+
+
+@pytest.fixture
+def with_vap(enforced: Cluster) -> Iterator[Cluster]:
+    """The enforced cluster with the kit's ValidatingAdmissionPolicy applied and answering."""
+    enforced.must("kubectl", "apply", "-f", str(VAP))
+    privileged = pod("privileged", pod_spec(PRIVILEGED))
+    refusal = "ValidatingAdmissionPolicy 'deny-privileged-containers'"
+    try:
+        wait_until(
+            "the VAP refusing",
+            lambda: refusal in enforced.kubectl("apply", DRY_RUN, "-f", "-", objects=[privileged]).stderr,
+        )
+        yield enforced
+    finally:
+        enforced.must("kubectl", "delete", "-f", str(VAP))
+
+
+def read_objects(text: str) -> list[dict]:
+    """Objects from `kubectl -o json`, which writes one after another when it made several."""
+    decoder, objects, at = json.JSONDecoder(), [], 0
+    while text[at:].strip():
+        at += len(text[at:]) - len(text[at:].lstrip())
+        found, at = decoder.raw_decode(text, at)
+        objects += found["items"] if found["kind"] == "List" else [found]
+    return objects
+
+
+def test_every_pod_of_the_documented_falco_install_is_admitted(with_vap: Cluster) -> None:
+    """The chart's workloads, and a pod from each one's template, since the VAP judges pods alone."""
+    env = helm_env(with_vap.env, with_vap.workdir)
+    argv = falco_install(README)
+    assert argv[:3] == ["helm", "upgrade", "--install"], argv
+    repo_add, *_ = readme_falco_steps().splitlines()
+    for command in (shlex.split(repo_add), ["helm", "template", *argv[3:]]):
+        done = subprocess.run(command, env=env, cwd=README.parent, capture_output=True, text=True, timeout=60)
+        assert done.returncode == 0, done.stderr
+    listed = with_vap.must("kubectl", "create", "--dry-run=client", "-o", "json", "-f", "-", stdin=done.stdout)
+    objects = [item for item in read_objects(listed) if item["kind"] != "Pod"]  # drops the chart's `helm test` pod
+
+    accounts = [item for item in objects if item["kind"] == "ServiceAccount"]
+    assert_allowed(with_vap.kubectl("apply", "-n", "falco", "-f", "-", objects=accounts))
+    workloads = [item for item in objects if item["kind"] in ("DaemonSet", "Deployment", "StatefulSet")]
+    assert {item["kind"] for item in workloads} == {"DaemonSet", "Deployment", "StatefulSet"}
+    pods = []
+    for item in workloads:
+        template = item["spec"]["template"]
+        claims = [{"name": claim["metadata"]["name"]} for claim in item["spec"].get("volumeClaimTemplates", [])]
+        spec = {**template["spec"], "volumes": [*template["spec"].get("volumes", []), *claims]}
+        metadata = {"name": item["metadata"]["name"], "annotations": template["metadata"].get("annotations", {})}
+        pods.append({"apiVersion": "v1", "kind": "Pod", "metadata": metadata, "spec": spec})
+    assert_allowed(with_vap.kubectl("apply", DRY_RUN, "-n", "falco", "-f", "-", objects=workloads + pods))
+
+
+FALCO_PATHS = ["/boot", "/etc", "/proc"]
+
+
+def falco_pod(paths: list[str], namespace: str = "falco", account: str = "falco", read_only: bool = True) -> dict:
+    """A pod that mounts each path in its container, as the chart's DaemonSet does."""
+    volumes = [{"name": f"host-{index}", "hostPath": {"path": path}} for index, path in enumerate(paths)]
+    mounts = [{"name": v["name"], "mountPath": f"/host/{v['name']}", "readOnly": read_only} for v in volumes]
+    made = pod("like-falco", pod_spec({**container(), "volumeMounts": mounts}, volumes=volumes, serviceAccountName=account))
+    made["metadata"]["namespace"] = namespace
+    return made
+
+
+FALCO_REFUSALS = {
+    "another path": (falco_pod(["/var/lib/etcd"]), "/var/lib/etcd"),
+    "a path below an exempt one": (falco_pod(["/etc/kubernetes"]), "/etc/kubernetes"),
+    "the runtime sockets": (falco_pod(["/var/run"]), "/var/run"),
+    "a writable mount": (falco_pod(["/etc"], read_only=False), "/etc"),
+    "another account in its namespace": (falco_pod(["/etc"], account="default"), "/etc"),
+    "its account name in another namespace": (falco_pod(["/etc"], namespace="default"), "/etc"),
+}
+
+
+@pytest.fixture(scope="module")
+def falco_accounts(enforced: Cluster) -> Cluster:
+    """A `falco` service account in both namespaces, so that only a policy can refuse the pods."""
+    for namespace in ("falco", "default"):
+        account = {"apiVersion": "v1", "kind": "ServiceAccount", "metadata": {"name": "falco", "namespace": namespace}}
+        assert_allowed(enforced.kubectl("apply", "-f", "-", objects=[account]))
+    return enforced
+
+
+def test_02_lets_falco_read_three_host_paths(falco_accounts: Cluster) -> None:
+    assert_allowed(falco_accounts.kubectl("apply", DRY_RUN, "-f", "-", objects=[falco_pod(FALCO_PATHS)]))
+
+
+@pytest.mark.parametrize("case", FALCO_REFUSALS)
+def test_02_exempts_nothing_wider_than_that(falco_accounts: Cluster, case: str) -> None:
+    refused, path = FALCO_REFUSALS[case]
+    result = falco_accounts.kubectl("apply", DRY_RUN, "-f", "-", objects=[refused])
+    assert_refused(result, HOSTPATHS, f"HostPath '{path}' is forbidden")

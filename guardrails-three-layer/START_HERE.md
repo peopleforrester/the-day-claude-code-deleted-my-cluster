@@ -191,9 +191,14 @@ Falco comes next:
 
 ```bash
 helm repo add falcosecurity https://falcosecurity.github.io/charts
-helm install falco falcosecurity/falco -n falco --create-namespace \
-  --values /tmp/three-layers/guardrails-three-layer/layer-2-kubernetes/falco/values.yaml
+helm install falco falcosecurity/falco -n falco --create-namespace --version 9.2.2 \
+  --values /tmp/three-layers/guardrails-three-layer/layer-2-kubernetes/falco/values.yaml \
+  --set-file 'customRules.falco-rules-ai-agent\.yaml=/tmp/three-layers/guardrails-three-layer/layer-2-kubernetes/falco/falco-rules-ai-agent.yaml'
 ```
+
+The `--set-file` line is what loads the kit's own rules. Leave it out and Falco
+runs with its stock rules alone. Keep the release name and the namespace both
+`falco`: the Kyverno host path policy exempts that service account and no other.
 
 Full Layer 2 guidance: [layer-2-kubernetes/README.md](./layer-2-kubernetes/README.md)
 

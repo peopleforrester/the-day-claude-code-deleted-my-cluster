@@ -1,5 +1,5 @@
-# ABOUTME: Holds e2e/test_kit_layer2_live.py to failing without its tools, using its own kubeconfig, and deleting its cluster.
-# ABOUTME: Runs that file in a child pytest with docker, kind, kubectl and helm stubbed, so no cluster is made (#66).
+# ABOUTME: Holds the kit's live cluster suites to failing without their tools, using their own kubeconfig, and deleting their cluster.
+# ABOUTME: Runs each in a child pytest with docker, kind, kubectl and helm stubbed, so no cluster is made (#66, #67).
 
 from __future__ import annotations
 
@@ -11,12 +11,15 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-LIVE_TEST = "e2e/test_kit_layer2_live.py::test_every_object_is_a_policies_kyverno_io_type_that_audits"
+FALCO_TEST = "e2e_rootful/test_kit_falco_live.py::test_the_running_falco_loaded_the_kits_rules"
+LIVE_TESTS = ["e2e/test_kit_layer2_live.py::test_every_object_is_a_policies_kyverno_io_type_that_audits", FALCO_TEST]
 TOOLS = ("docker", "kind", "kubectl", "helm")
 
 
-def run_live_test(tmp_path: Path, tools: dict[str, int]) -> tuple[subprocess.CompletedProcess[str], list[list[str]]]:
-    """One live test with only these stubs on PATH, each exiting as told, and every call they got."""
+def run_live_test(
+    live_test: str, tmp_path: Path, tools: dict[str, int], says: str = ""
+) -> tuple[subprocess.CompletedProcess[str], list[list[str]]]:
+    """One live test with only these stubs on PATH, each printing `says` and exiting as told, and every call they got."""
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     calls = tmp_path / "calls"
@@ -24,13 +27,14 @@ def run_live_test(tmp_path: Path, tools: dict[str, int]) -> tuple[subprocess.Com
     for tool, exit_code in tools.items():
         stub = bin_dir / tool
         stub.write_text(
-            f'#!/bin/sh\necho "{tool}|$KUBECONFIG|$*" >> "{calls}"\necho "{tool} stub says no" >&2\nexit {exit_code}\n',
+            f'#!/bin/sh\necho "{tool}|$KUBECONFIG|$*" >> "{calls}"\necho "{says}"\n'
+            f'echo "{tool} stub says no" >&2\nexit {exit_code}\n',
             encoding="utf-8",
         )
         stub.chmod(0o755)
     env = {**os.environ, "PATH": str(bin_dir), "KUBECONFIG": str(tmp_path / "the-users-own")}
     result = subprocess.run(
-        [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", LIVE_TEST],
+        [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", live_test],
         cwd=REPO_ROOT,
         env=env,
         capture_output=True,
@@ -40,26 +44,40 @@ def run_live_test(tmp_path: Path, tools: dict[str, int]) -> tuple[subprocess.Com
     return result, [line.split("|") for line in calls.read_text(encoding="utf-8").splitlines()]
 
 
+@pytest.mark.parametrize("live_test", LIVE_TESTS)
 @pytest.mark.parametrize("missing", TOOLS)
-def test_a_missing_tool_fails_and_is_named(tmp_path: Path, missing: str) -> None:
-    result, calls = run_live_test(tmp_path, {tool: 0 for tool in TOOLS if tool != missing})
+def test_a_missing_tool_fails_and_is_named(tmp_path: Path, live_test: str, missing: str) -> None:
+    result, calls = run_live_test(live_test, tmp_path, {tool: 0 for tool in TOOLS if tool != missing})
     assert result.returncode == 1, result.stdout + result.stderr
     assert f"not on PATH: {missing}." in result.stdout
     assert "skipped" not in result.stdout
     assert not calls, "it started work without every tool"
 
 
-def test_docker_not_answering_fails_with_its_message(tmp_path: Path) -> None:
-    result, calls = run_live_test(tmp_path, {**dict.fromkeys(TOOLS, 0), "docker": 1})
+@pytest.mark.parametrize("live_test", LIVE_TESTS)
+def test_docker_not_answering_fails_with_its_message(tmp_path: Path, live_test: str) -> None:
+    result, calls = run_live_test(live_test, tmp_path, {**dict.fromkeys(TOOLS, 0), "docker": 1})
     assert result.returncode == 1, result.stdout + result.stderr
     assert "docker is not available" in result.stdout and "docker stub says no" in result.stdout
     assert "skipped" not in result.stdout
     assert [tool for tool, _, _ in calls] == ["docker"]
 
 
+def test_the_falco_suite_fails_on_rootless_docker_before_making_a_cluster(tmp_path: Path) -> None:
+    """Falco's probe cannot load there, and its pod would only be seen crash-looping."""
+    result, calls = run_live_test(FALCO_TEST, tmp_path, dict.fromkeys(TOOLS, 0), says="[name=seccomp,name=rootless]")
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "docker is rootless here" in result.stdout
+    assert "skipped" not in result.stdout
+    assert {tool for tool, _, _ in calls} == {"docker"}
+
+
+@pytest.mark.parametrize("live_test", LIVE_TESTS)
 @pytest.mark.parametrize("failing", ["kind", "helm"])
-def test_a_failed_setup_deletes_the_cluster_and_touches_no_other_kubeconfig(tmp_path: Path, failing: str) -> None:
-    result, calls = run_live_test(tmp_path, {**dict.fromkeys(TOOLS, 0), failing: 1})
+def test_a_failed_setup_deletes_the_cluster_and_touches_no_other_kubeconfig(
+    tmp_path: Path, live_test: str, failing: str
+) -> None:
+    result, calls = run_live_test(live_test, tmp_path, {**dict.fromkeys(TOOLS, 0), failing: 1})
     assert result.returncode == 1, result.stdout + result.stderr
 
     kind_calls = [args.split() for tool, _, args in calls if tool == "kind"]

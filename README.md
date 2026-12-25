@@ -99,6 +99,8 @@ for the timeline, quoted from the session transcript.
 - [**`tests/`**](tests/): consistency checks over the repo's own claims.
 - [**`e2e/`**](e2e/): the same claims checked against live services: the linked
   recordings and the video check, run against YouTube.
+- [**`e2e_rootful/`**](e2e_rootful/): the kit's Falco install, run on a kind
+  cluster. Needs rootful Docker, so it is a command of its own.
 
 ## Just saw the talk
 
@@ -140,6 +142,7 @@ everything under these paths, their READMEs included:
 - [`workflows/`](workflows/)
 - [`tests/`](tests/)
 - [`e2e/`](e2e/)
+- [`e2e_rootful/`](e2e_rootful/)
 
 **Everything else** is under Creative Commons Attribution 4.0 International
 (CC BY 4.0). See [`LICENSE`](LICENSE). Share and adapt the material for any

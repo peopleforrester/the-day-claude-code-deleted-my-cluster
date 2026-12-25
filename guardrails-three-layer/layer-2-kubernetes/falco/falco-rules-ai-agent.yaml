@@ -1,6 +1,9 @@
-# Falco rules tuned for AI-agent failure modes. Drop into Helm values as customRules,
-# or mount as /etc/falco/rules.d/falco-rules-ai-agent.yaml.
-required_engine_version: 0.37.0
+# Falco rules tuned for AI-agent failure modes. The install command in ../README.md loads this
+# file with --set-file, as /etc/falco/rules.d/falco-rules-ai-agent.yaml in the Falco pod.
+#
+# The nine rules on syscalls are live after that install. The last three, with
+# source: k8s_audit, are not: see the note above them.
+- required_engine_version: 0.37.0
 
 - list: ai_agent_shell_binaries
   items: [bash, sh, dash, zsh, ksh, csh, tcsh, ash, fish]
@@ -16,24 +19,16 @@ required_engine_version: 0.37.0
     - /run/containerd/containerd.sock
     - /var/run/crio/crio.sock
 
+# These four share their names with macros in Falco's stock rules, which load first, so they
+# replace the stock ones. Keep them the same as the stock definitions.
 - macro: spawned_process
-  condition: (evt.type in (execve, execveat) and evt.dir=<)
+  condition: (evt.type in (execve, execveat))
 - macro: open_write
-  condition: (evt.type in (open,openat,openat2) and evt.is_open_write=true and fd.typechar='f')
+  condition: (evt.type in (open,openat,openat2) and evt.is_open_write=true and fd.typechar='f' and fd.num>=0)
 - macro: open_read
-  condition: (evt.type in (open,openat,openat2) and evt.is_open_read=true and fd.typechar='f')
+  condition: (evt.type in (open,openat,openat2) and evt.is_open_read=true and fd.typechar='f' and fd.num>=0)
 - macro: container
   condition: (container.id != host)
-- macro: kevt
-  condition: (jevt.value[/stage] in ("ResponseComplete"))
-- macro: pod
-  condition: ka.target.resource=pods and not ka.target.subresource exists
-- macro: pod_exec
-  condition: ka.target.resource=pods and ka.target.subresource=exec
-- macro: kdelete
-  condition: ka.verb=delete
-- macro: non_system_user
-  condition: (not ka.user.name startswith "system:")
 
 - rule: AI Agent Ran kubeadm reset
   desc: kubeadm reset tears down a control-plane or worker node.
@@ -128,6 +123,21 @@ required_engine_version: 0.37.0
   output: "EMERGENCY: rm -rf on critical path (cmd=%proc.cmdline user=%user.name)"
   priority: EMERGENCY
   tags: [ai_agent_behavior, destructive, T1485]
+
+# Not live after the kit's install. Everything below reads Kubernetes audit events, which need
+# Falco's k8saudit plugin and an API server that sends its audit log to it. The kit sets up
+# neither. Without the plugin Falco drops these three rules when it loads the file, and
+# `falco -V` reports their macros as unused.
+- macro: kevt
+  condition: (jevt.value[/stage] in ("ResponseComplete"))
+- macro: pod
+  condition: ka.target.resource=pods and not ka.target.subresource exists
+- macro: pod_exec
+  condition: ka.target.resource=pods and ka.target.subresource=exec
+- macro: kdelete
+  condition: ka.verb=delete
+- macro: non_system_user
+  condition: (not ka.user.name startswith "system:")
 
 - rule: Pod Deleted In Kubernetes System Namespace
   desc: Any delete of a system-namespace pod via API.

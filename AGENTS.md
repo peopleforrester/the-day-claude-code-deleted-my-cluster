@@ -125,12 +125,22 @@ header names, apart from its header comment; and scripts-knowledge's live
 `sk-tmp-check`, run at the repo root, prints no "a system tempdir path"
 finding; and the kit's five Kyverno files, applied to a kind cluster the suite
 creates and deletes with a kubeconfig of its own, are accepted by Kyverno
-1.20.0, refuse their bad cases once set to `Deny`, and load in the CLI release
-`policy-check.yml` pins. It needs the network, `git`, `docker`, `kind`,
+1.20.0, refuse their bad cases once set to `Deny`, admit every pod of the
+documented Falco install, and load in the CLI release `policy-check.yml` pins;
+and the Falco release the kit installs validates the kit's rules file and loads
+the nine rules the kit's README calls live. It needs the network, `git`, `docker`, `kind`,
 `kubectl`, `helm`, the `e2e` dependency group's pinned `yt-dlp`, and `gh` with
 read access to `peopleforrester/conference-knowledge`,
 `peopleforrester/llm-coding-workflow` and `peopleforrester/scripts-knowledge`,
 which are private, and fails when any is missing.
+
+`e2e_rootful/` is a third suite: `uv run pytest -q e2e_rootful`. It installs
+Falco as the kit's README says on a kind cluster beside the enforced policies
+and makes the `kubeadm reset` rule fire. Falco's eBPF probe needs rootful
+Docker, and the dispatcher's hosts run rootless podman, so the E2E command
+leaves this suite out and nothing runs it on a schedule. Run it by hand on a
+rootful host after changing `falco/`, `vap/` or the host path or pod security
+policies in the kit.
 
 ## Where things live
 

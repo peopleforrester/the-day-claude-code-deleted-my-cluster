@@ -1,13 +1,50 @@
 # Falco Helm values. Modern eBPF driver, JSON output, Slack + PagerDuty via falcosidekick.
 # Fill in SLACK_WEBHOOK_URL and PAGERDUTY_INTEGRATION_KEY before install.
+#
+# These values do not carry the kit's rules. Install with the --set-file line in ../README.md as
+# well, or Falco runs with its stock rules alone.
+#
+# The security contexts keep Falco inside vap/deny-privileged.yaml and kyverno/03 with no
+# exemption. kyverno/02 exempts the falco service account in the falco namespace for the three
+# host paths the chart mounts, so keep the release name and the namespace both `falco`.
 driver:
   kind: modern_ebpf
+  modernEbpf:
+    # Capabilities in place of a privileged container. containerSecurityContext below replaces
+    # the chart's own list, so it repeats those four and adds SYS_ADMIN.
+    leastPrivileged: true
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    # Debian and Ubuntu set kernel.perf_event_paranoid above 2, where their kernels want
+    # SYS_ADMIN and not PERFMON to attach the probe. Without it Falco exits at startup there.
+    # Remove it if every node has the setting at 2 or lower.
+    add: [BPF, SYS_RESOURCE, PERFMON, SYS_PTRACE, SYS_ADMIN]
+
+falcoctl:
+  artifact:
+    follow:
+      securityContext:
+        allowPrivilegeEscalation: false
+
+collectors:
+  containerEngine:
+    engines:
+      # The Docker socket's mount is the host's whole /var/run. Kubernetes nodes run
+      # containerd or CRI-O, which the chart's other engines cover.
+      docker:
+        enabled: false
+      podman:
+        enabled: false
 
 falco:
   rules_files:
     - /etc/falco/falco_rules.yaml
-    - /etc/falco/k8s_audit_rules.yaml
     - /etc/falco/rules.d
+  # Falco's default reports only the first rule an event matches, and its stock rules come first.
+  # One of them hides the kit's EMERGENCY when a pod runs a kubeadm that its image does not hold.
+  rule_matching: all
   json_output: true
   json_include_tags_property: true
   http_output:
@@ -15,15 +52,17 @@ falco:
     url: "http://falco-falcosidekick:2801/"
   priority: notice
 
-customRules:
-  falco-rules-ai-agent.yaml: |-
-    # paste the full contents of falco-rules-ai-agent.yaml here when deploying,
-    # or reference via --set-file customRules.falco-rules-ai-agent\.yaml=falco-rules-ai-agent.yaml
-
 falcosidekick:
   enabled: true
+  securityContext:
+    allowPrivilegeEscalation: false
   webui:
     enabled: true
+    securityContext:
+      allowPrivilegeEscalation: false
+    redis:
+      securityContext:
+        allowPrivilegeEscalation: false
   config:
     slack:
       webhookurl: "REPLACE_WITH_SLACK_WEBHOOK_URL"
