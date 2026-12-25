@@ -13,8 +13,8 @@ import textwrap
 from collections.abc import Callable, Iterator
 
 import pytest
-from kit_cluster import KIT, LAYER_2, POLICY_DIR, Cluster, Result, container, kit_cluster, pod, pod_spec, wait_until
-from kit_falco import README, falco_install, helm_env, readme_falco_steps
+from e2e.kit_cluster import KIT, LAYER_2, POLICY_DIR, Cluster, Result, container, kit_cluster, pod, pod_spec, wait_until
+from e2e.kit_falco import README, falco_install, helm_env, readme_falco_steps
 
 VAP = LAYER_2 / "vap" / "deny-privileged.yaml"
 POLICY_CHECK = KIT / "layer-1-git-ci" / ".github" / "workflows" / "policy-check.yml"

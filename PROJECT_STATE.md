@@ -155,7 +155,8 @@ mails on every Monday's run.
   `kubectl`, `helm`, the pinned `yt-dlp`, and `gh` with read access to conference-knowledge,
   llm-coding-workflow and scripts-knowledge.
 - Rootful: `uv run pytest -q e2e_rootful`, by hand on a host with rootful Docker.
-  Runs the kit's Falco install on a kind cluster (#67).
+  Runs the kit's Falco install on a kind cluster, kernel probe on (#67). It has
+  not yet been run to a pass.
 - CI: none configured.
 
 ## Phase history
@@ -411,6 +412,8 @@ mails on every Monday's run.
   enforced policies (#67): chart 9.2.2, rules passed with `--set-file`,
   capabilities in place of a privileged container, and one narrow exemption in
   policy 02. Nine of the twelve rules are live; the other three need the
-  k8saudit plugin. `e2e/` checks what a rootless host can, and `e2e_rootful/`
-  installs Falco and makes the `kubeadm reset` rule fire. No declared command
-  runs that suite, because the dispatcher's hosts are rootless (`decisions.md`)
+  k8saudit plugin. `e2e/test_kit_falco_live.py` runs the install with Falco's
+  kernel probe off, because the dispatcher's hosts are rootless.
+  `e2e_rootful/` keeps the probe on and checks that the `kubeadm reset` rule
+  fires. No declared command runs that suite, and it still needs a first pass
+  on a host with rootful Docker (`decisions.md`)

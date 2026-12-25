@@ -12,7 +12,11 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FALCO_TEST = "e2e_rootful/test_kit_falco_live.py::test_the_running_falco_loaded_the_kits_rules"
-LIVE_TESTS = ["e2e/test_kit_layer2_live.py::test_every_object_is_a_policies_kyverno_io_type_that_audits", FALCO_TEST]
+LIVE_TESTS = [
+    "e2e/test_kit_layer2_live.py::test_every_object_is_a_policies_kyverno_io_type_that_audits",
+    "e2e/test_kit_falco_live.py::test_the_running_falco_loaded_the_kits_rules",
+    FALCO_TEST,
+]
 TOOLS = ("docker", "kind", "kubectl", "helm")
 
 

@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 import pytest
-from kit_falco import (
+from e2e.kit_falco import (
     INSTALLER,
     KIT,
     README,

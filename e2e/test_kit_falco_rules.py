@@ -9,7 +9,7 @@ import shutil
 import subprocess
 
 import pytest
-from kit_falco import RULES, chart_version, readme_rules
+from e2e.kit_falco import RULES, chart_version, readme_rules
 
 CHART_REPO = "https://falcosecurity.github.io/charts"
 IN_POD = "/etc/falco/rules.d/falco-rules-ai-agent.yaml"  # where the chart's customRules puts it

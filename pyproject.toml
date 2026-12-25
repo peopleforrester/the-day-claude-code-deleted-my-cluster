@@ -15,6 +15,5 @@ e2e = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["e2e"]
 python_files = ["test_*.py"]
 addopts = "-ra"

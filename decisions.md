@@ -1029,12 +1029,21 @@ Falco drops them without the k8saudit plugin and accepts all twelve with it.
 The kit's `open_write` and `open_read` replace the stock macros of the same
 names, so they now match them, failed opens left out.
 
-**The live Falco suite is in `e2e_rootful/`, outside the E2E command.** Falco's
-probe needs real root. Run slots and the heavy gate have rootless podman, where
-Falco exits with `ring buffer map type is not supported`. In `e2e/` the suite
-would keep every promotion red. What a rootless host can check stays in `e2e/`:
-Falco's validation of the file, the list of rules it loads, and whether its
-pods are admitted. The suite was run in a QEMU guest with rootful Docker,
-on Debian's 6.12 kernel, with longer timeouts because the guest was emulated.
+**The live Falco checks are in two suites.** Falco's probe needs real root. Run
+slots and the heavy gate have rootless podman, where Falco exits with `ring
+buffer map type is not supported`. `e2e/test_kit_falco_live.py` therefore adds
+one setting to the README's command, `engine.kind=nodriver`, which turns the
+probe off. It checks the rules the running Falco loaded, its pods coming back
+beside the enforced policies, and the refused privileged pod.
+`e2e_rootful/test_kit_falco_live.py` runs the README's command as written, checks
+the same three things, and makes the `kubeadm reset` rule fire. It is outside
+the E2E command, where it would keep every promotion red.
+
+**The rootful suite has not passed yet.** No host this run could reach has
+rootful Docker. In an emulated QEMU guest, Kubernetes never finished starting.
+In that guest, without Kubernetes, Falco 0.45.2 ran in a container with the
+kit's five capabilities, the `falco.yaml` the chart renders from the kit's values,
+and the kit's rules, on Debian's 6.12 kernel. Its probe loaded, and a harmless
+`kubeadm` run with `reset` drew the EMERGENCY event on the host and in a container.
 
 No dependency was added.

@@ -128,17 +128,20 @@ creates and deletes with a kubeconfig of its own, are accepted by Kyverno
 1.20.0, refuse their bad cases once set to `Deny`, admit every pod of the
 documented Falco install, and load in the CLI release `policy-check.yml` pins;
 and the Falco release the kit installs validates the kit's rules file and loads
-the nine rules the kit's README calls live. It needs the network, `git`, `docker`, `kind`,
-`kubectl`, `helm`, the `e2e` dependency group's pinned `yt-dlp`, and `gh` with
+the nine rules the kit's README calls live; and that install, with Falco's
+kernel probe turned off, loads those rules on a kind cluster and has its pods
+come back Ready beside the enforced policies. It needs the network, `git`,
+`docker`, `kind`, `kubectl`, `helm`, the `e2e` dependency group's pinned `yt-dlp`, and `gh` with
 read access to `peopleforrester/conference-knowledge`,
 `peopleforrester/llm-coding-workflow` and `peopleforrester/scripts-knowledge`,
 which are private, and fails when any is missing.
 
 `e2e_rootful/` is a third suite: `uv run pytest -q e2e_rootful`. It installs
 Falco as the kit's README says on a kind cluster beside the enforced policies
-and makes the `kubeadm reset` rule fire. Falco's eBPF probe needs rootful
-Docker, and the dispatcher's hosts run rootless podman, so the E2E command
-leaves this suite out and nothing runs it on a schedule. Run it by hand on a
+with its kernel probe on, and checks that the `kubeadm reset` rule fires. Falco's
+eBPF probe needs rootful Docker, and the dispatcher's hosts run rootless podman,
+so the E2E command leaves this suite out and nothing runs it on a schedule. It
+has not yet been run to a pass (`decisions.md`, #67). Run it by hand on a
 rootful host after changing `falco/`, `vap/` or the host path or pod security
 policies in the kit.
 

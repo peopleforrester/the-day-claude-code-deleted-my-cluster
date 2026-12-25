@@ -50,7 +50,7 @@ pytest
 | `test_guardrails_kit.py` | The kit's `install-layer-2.sh` applies the ValidatingAdmissionPolicy when a long `kubectl api-resources` listing names it, or when discovery partly fails, and skips it when absent; `evaluate.sh` passes the Falco, ai-workspace and workflow checks and reaches the cluster-admin audit when each listing matches early and runs on long past it. kubectl, gh and pre-commit are stubbed (#34) |
 | `test_kit_empty_repo_install.py` | `START_HERE.md`'s own Layer 1 and Layer 3 commands, read from the document, run in order in a repo made with `git init`, with the `dev` group's pinned `pre-commit` on `PATH` and without it: each exits 0, the verify step's commit is refused with the text after `# expect:`, and `evaluate.sh` gives the scores the guide quotes with only branch protection and `~/.claude/settings.json` open. The Layer 1 README and `install-hooks.sh` give the same verify step, and `install-layer-1.sh` then `install-layer-3.sh` reach the same scores (#65) |
 | `test_kit_falco_docs.py` | The Falco install commands in the kit's `README.md`, `START_HERE.md` and `install-layer-2.sh` pin the same chart and load the same values and rules files; the README's table and `three-layers.md` name every rule in the rules file, with its priority and whether the install makes it live (#67) |
-| `test_kit_layer2_e2e_guard.py` | `e2e/test_kit_layer2_live.py` and `e2e_rootful/test_kit_falco_live.py`, each run in a child pytest with its tools stubbed, fail and name what is missing when `docker`, `kind`, `kubectl` or `helm` is off `PATH` or docker does not answer; when its setup fails it deletes the cluster it named, and no command sees any kubeconfig but its own (#66); the Falco suite also fails on rootless docker before it makes a cluster (#67) |
+| `test_kit_layer2_e2e_guard.py` | `e2e/test_kit_layer2_live.py` and the `test_kit_falco_live.py` in `e2e/` and in `e2e_rootful/`, each run in a child pytest with its tools stubbed, fail and name what is missing when `docker`, `kind`, `kubectl` or `helm` is off `PATH` or docker does not answer; when its setup fails it deletes the cluster it named, and no command sees any kubeconfig but its own (#66); the rootful suite also fails on rootless docker before it makes a cluster (#67) |
 | `test_e2e_declaration.py` | AGENTS.md declares the E2E command exactly once, its suite in `e2e/` sits outside the Test command's `testpaths`, and the `e2e` group pins `yt-dlp` |
 | `test_e2e_template.py` | Each `workflows/` template's pytest step, run under GitHub's default `bash -e` against a stubbed `uv`, fails when the suite exits 1, 2, 4 or 5 (no tests collected) and passes on 0; no step carries `\|\|`, `set +e`, `exit 0` or `continue-on-error`, and `e2e.yml`'s pytest command has no fallback (#42) |
 
@@ -61,9 +61,9 @@ pytest
 need the network, the `e2e` group's pinned `yt-dlp`, and `gh` with read access
 to the private `peopleforrester/conference-knowledge`,
 `peopleforrester/llm-coding-workflow` and `peopleforrester/scripts-knowledge`.
-`test_kit_layer2_live.py` needs `docker`, `kind`, `kubectl` and `helm` instead of
-`gh`; it takes two to three minutes, most of it building the cluster. All of
-them fail rather than skip when something is missing.
+`test_kit_layer2_live.py` and `test_kit_falco_live.py` need `docker`, `kind`,
+`kubectl` and `helm` instead of `gh`; each takes three to four minutes, most of
+it building its cluster. All of them fail rather than skip when something is missing.
 
 | File | What's asserted |
 |---|---|
@@ -73,19 +73,23 @@ them fail rather than skip when something is missing.
 | `e2e/test_tmp_check_live.py` | scripts-knowledge's live `sk-tmp-check` (with the `tmp_writes.py` and `shell_text.py` it runs), fetched from `main` through `gh` into the checkout's `tmp/` and run at the repo root, runs and prints no "a system tempdir path" finding; a probe `/tmp` path still draws that wording, so a reworded checker fails rather than passing unread (#57) |
 | `e2e/test_kit_layer2_live.py` | The kit's five Kyverno files, applied as shipped to a kind cluster the test creates with Kyverno 1.20.0, are `policies.kyverno.io/v1`, audit, and report ready; set to `Deny`, each refuses its bad case by name and allows an ordinary request, still covers every namespace, path, role and pod controller the `ClusterPolicy` versions did, and 01 and 05 let `break-glass-admin` through; every pod of the documented Falco install is admitted with the VAP applied too, and 02 refuses anything wider than the three read-only host paths it allows Falco (#67); `policy-check.yml`'s Kyverno step passes and fails as it should on the CLI release it pins (#66) |
 | `e2e/test_kit_falco_rules.py` | The Falco release of the chart version the README pins, run from its image, validates the kit's rules file with no error and no deprecated-item warning, and loads from it exactly the rules the README calls live (#67) |
+| `e2e/test_kit_falco_live.py` | The README's Falco steps, with one setting added that turns Falco's kernel probe off, run on a kind cluster beside the policies and the VAP: the running Falco loaded the nine live rules, its pods come back Ready with the five policies in `Deny`, and a privileged pod in `default` is refused. With the probe off no rule can fire, so this suite says nothing about events (#67) |
 
-`e2e/kit_cluster.py` holds the cluster both live kit suites build, and
+`e2e/kit_cluster.py` holds the cluster the live kit suites build,
+`e2e/kit_falco_cluster.py` the checks both live Falco suites make on it, and
 `e2e/kit_falco.py` reads the Falco install command and rule lists out of the
 documents.
 
 ## The rootful suite
 
 `e2e_rootful/test_kit_falco_live.py`, run with `uv run pytest -q e2e_rootful`,
-needs what the kit's other live test needs and rootful Docker, because Falco's
+needs what the kit's other live tests need and rootful Docker, because Falco's
 eBPF probe loads for real root alone. The dispatcher's hosts are rootless, so no
 declared command runs it. It fails, and does not skip, on a rootless engine.
 
-It applies the policies and the VAP, runs the README's Falco steps, and checks
+It has not yet been run to a pass (`decisions.md`, #67).
+
+It applies the policies and the VAP, runs the README's Falco steps as written, and checks
 that the running Falco loaded the nine live rules, that its pods come back Ready
 with the five policies in `Deny`, that a privileged pod in `default` is refused,
 and that a harmless program named `kubeadm`, run with `reset` and a marker on the
