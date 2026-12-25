@@ -160,7 +160,7 @@ mails on every Monday's run.
   not yet been run to a pass.
 - GitHub: `KIT_EMPTY_GITHUB_REPO=owner/name uv run pytest -q -rP e2e_github`, by
   hand on an empty repo its `gh` login administers. Runs the kit's branch
-  protection step there (#70). It has not yet been run to a pass.
+  protection step there (#70). It passed on GitHub on 2026-12-25.
 - CI: none configured.
 
 ## Phase history
@@ -433,8 +433,9 @@ mails on every Monday's run.
 - 2026-12-25 `START_HERE.md`'s Path A writes nested fields the way `gh` reads them,
   sends `restrictions`, and requires `checkov` and `gitleaks` by their job names
   (#70). `tests/test_kit_branch_protection.py` holds the command to that offline.
-  `e2e_github/` runs it on an empty GitHub repo, and still needs its first pass
-  (`decisions.md`)
+  `e2e_github/` runs it on an empty GitHub repo and passed there the same day, 3 of
+  3. The kit's `checkov` job failed in that private repo on a clean scan, because
+  its results upload was refused; that is a follow-up (`decisions.md`)
 - 2026-12-25 `pre-commit run --all-files` passes on the kit's own Layer 1 and
   Layer 3 files (#72). The config pins checkov 3.4.17, because 3.2.334 never
   finished on Python 3.15. `e2e/test_kit_pre_commit_live.py` runs every check

@@ -105,7 +105,7 @@ host and again in a pod, draws an `Emergency` event carrying that marker (#67).
 repo it is given and protects its `main`, so no declared command runs it. It
 fails when the variable is unset, the repo has a commit, or `gh` is not its admin.
 
-It has not yet been run to a pass (`decisions.md`, #70).
+It passed on GitHub on 2026-12-25, on a private repo (`decisions.md`, #70).
 
 It runs `START_HERE.md`'s Layer 1 section, its push and Path A as written, and checks
 that Path A exits 0, that `main` then requires the checks the guide names, and that

@@ -1156,3 +1156,26 @@ GitHub-hosted runner. #67 stays open until then, because it asks for the README'
 command as written, with Falco's kernel probe on, on a cluster.
 
 No dependency was added.
+
+## 2026-12-25 · Path A of the guide passed on GitHub (#70)
+
+This corrects "It has not passed on GitHub yet" in the first #70 entry above.
+`e2e_github/` at `230774d` passed 3 of 3 on a new private repo,
+`peopleforrester/guardrails-kit-throwaway`. Path A exited 0, `evaluate.sh` reported
+PASS for branch protection, and pull request 1 matched `checkov` and `gitleaks` to
+the jobs that ran.
+
+**`checkov` failed there on a clean scan.** It passed all 164 checks, then the step
+that uploads the results to GitHub code scanning was refused: "Resource not
+accessible by integration". GitHub's docs ask for `actions: read` in a private repo,
+which the job does not grant, and offer code scanning on private repos only with Code
+Security enabled, which that repo does not have. There, the required check would hold
+up every pull request. `trivy-fs`, which is not required, failed the same way.
+`kube-linter`, also not required, failed because its results file was not valid JSON.
+The fix is a follow-up, because it changes the workflow and needs its own run on
+GitHub.
+
+**The throwaway repo stays** until Michael deletes it. The suite refuses a repo with
+commits, so its next run needs another empty one.
+
+No dependency was added.
