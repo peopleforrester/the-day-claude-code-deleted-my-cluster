@@ -18,6 +18,9 @@
     - /var/run/containerd/containerd.sock
     - /run/containerd/containerd.sock
     - /var/run/crio/crio.sock
+    - /run/crio/crio.sock
+    - /var/run/k3s/containerd/containerd.sock
+    - /run/k3s/containerd/containerd.sock
 
 # These four share their names with macros in Falco's stock rules, which load first, so they
 # replace the stock ones. Keep them the same as the stock definitions.

@@ -490,3 +490,6 @@ mails on every Monday's run.
 - 2026-12-25 the kit's Kyverno policy 02 covers CRI-O's and k3s's runtime directories
   under `/run` and `/var/run` (#84). Falco's exemption gained `/run/crio` and
   `/run/k3s/containerd`, writable, because its chart mounts both (`decisions.md`)
+- 2026-12-25 the kit's Falco socket list names CRI-O's and k3s's containerd sockets under
+  `/run` and `/var/run` (#86). The rule that reads it compares the whole `fd.name`, which
+  a `connect` does not leave as a bare path, so that is a follow-up (`decisions.md`)

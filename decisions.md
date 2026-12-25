@@ -1450,3 +1450,22 @@ exemption for one alone would refuse Falco everywhere.
 of their own. They are a follow-up.
 
 No dependency was added.
+
+## 2026-12-25 · The Falco socket list names CRI-O's and k3s's sockets both ways (#86)
+
+`ai_agent_container_runtime_sockets` now holds eight paths: the Docker, containerd, CRI-O
+and k3s sockets, each under `/run` and `/var/run`. Those are the four runtimes policy 02
+covers (#84). Falco compares the path as text, so each name needs its own entry.
+`tests/test_kit_falco_sockets.py` holds the list to exactly those eight, and Falco 0.45.2
+validates the file.
+
+**The rule that reads the list does not match a connection, and this change leaves that
+alone.** It compares `fd.name` with the list by `in`, which needs the whole value to be
+equal. In falcosecurity/libs 0.26.1, which Falco 0.45.2 is built with, `fd.name` after a
+`connect` to a Unix socket is two addresses and then the path (`encode_unix_tuple_fd_name`
+in `parsers.cpp`). An `open` of the path carries the bare path. This was read in the source
+and has not been run. It was so for the Docker and containerd entries before this change.
+It is a follow-up, because the rule's condition has to change and the rootful suite has to
+show it firing.
+
+No dependency was added.
