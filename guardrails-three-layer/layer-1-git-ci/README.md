@@ -84,6 +84,17 @@ and the branch protection ruleset (`terraform/branch-protection.tf`). Those
 run on GitHub's infrastructure, not the developer's laptop, and cannot be
 bypassed by any local flag.
 
+## Where the scan results go
+
+In a public repo, `security-scan.yml` uploads the checkov, trivy-fs and
+kube-linter results to GitHub code scanning. In a private repo it uploads them
+only when the Actions variable `CODE_SCANNING` is `true`, because GitHub refuses
+them there without GitHub Code Security. The scans run either way, and the job's
+log lists their findings.
+
+checkov and trivy-fs fail their jobs on a finding. kube-linter reports findings
+without failing. It lints `k8s/`, and says "Nothing to check" in a repo that has none.
+
 ## Performance budget
 
 Developers disable slow hooks. **Target: under 10 seconds for pre-commit.**

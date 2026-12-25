@@ -160,7 +160,9 @@ mails on every Monday's run.
   been run to a pass.
 - GitHub: `KIT_EMPTY_GITHUB_REPO=owner/name uv run pytest -q -rP e2e_github`, by
   hand on an empty repo its `gh` login administers. Runs the kit's branch
-  protection step there (#70). It passed on GitHub on 2026-12-25.
+  protection step there (#70), which passed on GitHub on 2026-12-25, and its
+  security scans on a clean and a violating pull request (#79), which have not yet
+  been run to a pass.
 - CI: `.github/workflows/falco-rootful.yml` alone (#75). It runs the rootful suite
   on a GitHub-hosted `ubuntu-24.04` runner weekly, by hand, and when what the suite
   tests changes on `staging` or `main`. The Test and E2E commands have no workflow.
@@ -458,4 +460,10 @@ mails on every Monday's run.
 - 2026-12-25 the kit's `policy-check.yml` pins conftest 0.71.1 and
   `deny-destructive.rego` is in Rego v1 (#77), which needs conftest 0.60.0 or
   later. `e2e/test_kit_conftest_live.py` breaks each of the six rules once
+  (`decisions.md`)
+- 2026-12-25 the kit's `security-scan.yml` uploads to code scanning only in a public
+  repo, or in a private one with the Actions variable `CODE_SCANNING` set (#79). Its
+  CodeQL Action is v4.39.7, and kube-linter says "Nothing to check" without `k8s/`.
+  `e2e_github/` now opens a clean and a violating pull request. Its first run with
+  them, on a new private repo and a new public one, is asked for from #79
   (`decisions.md`)

@@ -12,6 +12,11 @@ concurrency:
   cancel-in-progress: true
 permissions:
   contents: read
+env:
+  # GitHub takes code scanning results from a public repo, and from a private one
+  # only with GitHub Code Security on. If yours has it, set the Actions variable
+  # CODE_SCANNING to true. Without it the scans still run and still fail the job.
+  CODE_SCANNING: ${{ !github.event.repository.private || vars.CODE_SCANNING == 'true' }}
 
 jobs:
   checkov:
@@ -20,6 +25,7 @@ jobs:
     permissions:
       contents: read
       security-events: write # upload-sarif
+      actions: read # upload-sarif, in a private repo
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -31,8 +37,8 @@ jobs:
           quiet: true
           output_format: sarif
           output_file_path: checkov.sarif
-      - uses: github/codeql-action/upload-sarif@4bfa242aa49c5f7c6770b98670d354a7dfac05f8 # v3.39.1
-        if: always()
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        if: always() && env.CODE_SCANNING == 'true'
         with:
           sarif_file: checkov.sarif
           category: checkov
@@ -43,6 +49,7 @@ jobs:
     permissions:
       contents: read
       security-events: write # upload-sarif
+      actions: read # upload-sarif, in a private repo
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -57,11 +64,16 @@ jobs:
           format: sarif
           output: trivy-fs.sarif
           exit-code: "1"
-      - uses: github/codeql-action/upload-sarif@4bfa242aa49c5f7c6770b98670d354a7dfac05f8 # v3.39.1
-        if: always()
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        if: always() && env.CODE_SCANNING == 'true'
         with:
           sarif_file: trivy-fs.sarif
           category: trivy-fs
+      - name: print findings
+        if: failure() && env.CODE_SCANNING != 'true'
+        run: |
+          jq -r '.runs[].results[]?
+            | "\(.locations[0].physicalLocation.artifactLocation.uri)\n\(.message.text)\n"' trivy-fs.sarif
 
   gitleaks:
     name: gitleaks
@@ -84,18 +96,36 @@ jobs:
     permissions:
       contents: read
       security-events: write # upload-sarif
+      actions: read # upload-sarif, in a private repo
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
+      - name: find manifests
+        id: manifests
+        run: |
+          if [ -d k8s ]; then
+              echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+              echo "No k8s/ directory. Nothing to check."
+          fi
       - uses: stackrox/kube-linter-action@87802a2f4e01abebb3ee3c67a3002fea71f6eae5 # v1.0.7
+        if: steps.manifests.outputs.found == 'true'
         with:
           directory: k8s
           format: sarif
           output-file: kube-linter.sarif
         continue-on-error: true
-      - uses: github/codeql-action/upload-sarif@4bfa242aa49c5f7c6770b98670d354a7dfac05f8 # v3.39.1
-        if: always()
+      # Findings do not fail this job. A linter that wrote no results does.
+      - name: check the linter ran
+        if: steps.manifests.outputs.found == 'true'
+        run: |
+          if ! jq -es 'length == 1 and (.[0].runs | length > 0)' kube-linter.sarif > /dev/null; then
+              echo "::error::kube-linter wrote no results. Its own message is in the step above."
+              exit 1
+          fi
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        if: steps.manifests.outputs.found == 'true' && env.CODE_SCANNING == 'true'
         with:
           sarif_file: kube-linter.sarif
           category: kube-linter

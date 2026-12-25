@@ -83,8 +83,8 @@ def test_the_live_suite_fails_without_a_repo_named(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("view", "says"),
     [
-        ('{"isEmpty":false,"viewerPermission":"ADMIN"}', "has commits"),
-        ('{"isEmpty":true,"viewerPermission":"WRITE"}', "needs admin rights"),
+        ('{"isEmpty":false,"isPrivate":true,"viewerPermission":"ADMIN"}', "has commits"),
+        ('{"isEmpty":true,"isPrivate":true,"viewerPermission":"WRITE"}', "needs admin rights"),
     ],
     ids=["not-empty", "not-admin"],
 )
@@ -93,4 +93,4 @@ def test_the_live_suite_leaves_a_repo_it_cannot_use_alone(tmp_path: Path, view: 
     assert result.returncode == 1, result.stdout + result.stderr
     assert says in result.stdout
     assert "skipped" not in result.stdout
-    assert calls == ["gh repo view owner/name --json isEmpty,viewerPermission"]
+    assert calls == ["gh repo view owner/name --json isEmpty,isPrivate,viewerPermission"]

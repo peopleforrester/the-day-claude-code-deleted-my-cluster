@@ -113,6 +113,11 @@ gh api -X PUT "repos/$REPO/branches/main/protection" \
 check after its job and leaves out the workflow's name. `restrictions=null` sets
 no list of who may push; GitHub's API requires the field either way.
 
+In a private repo, a failed scan fails its check and lists its findings in the
+job's log. GitHub shows them under code scanning too, but in a private repo only
+with GitHub Code Security, a paid feature. If yours has it, turn the upload on
+with `gh variable set CODE_SCANNING --body true`. A public repo needs no setting.
+
 **Path B, Terraform:**
 
 ```bash

@@ -1284,3 +1284,38 @@ rules were rewritten. The same manifests passed on 0.56.0 with the old policy, s
 each rule still refuses what it did.
 
 No dependency was added.
+
+## 2026-12-25 · The kit uploads scan results only where GitHub takes them (#79)
+
+**The upload runs in a public repo, or when the Actions variable `CODE_SCANNING` is
+`true`.** GitHub offers code scanning on a private repo only with Code Security, so
+without it a clean scan failed at its upload. The scan step still fails the job on a
+finding.
+
+**Three other ways were rejected.** `actions: read` alone does not turn code scanning
+on for a repo without Code Security. The three jobs have it now, because GitHub asks
+for it in a private repo that does upload. `continue-on-error` on the upload would
+hide a real failure in a public repo. Asking GitHub's API whether code scanning is on
+would tie a required check to the wording of an error.
+
+**A private repo with Code Security has not been tried.** It needs a paid feature.
+
+**Trivy's findings are printed when there is no upload.** Its results go to a file, so
+the log of a failed job would otherwise say nothing about why. checkov and
+kube-linter already print theirs.
+
+**kube-linter runs only when `k8s/` exists.** Its findings still do not fail the job.
+A linter that wrote no results now does, in every repo, because in a private one no
+upload is left to fail on the bad file. That includes a `k8s/` with no Kubernetes
+object in it, the rule #73 set for conftest.
+
+**CodeQL Action moves from v3.39.1 to v4.39.7**, released 2026-12-14 and the latest on
+2026-12-25. GitHub deprecates v3 this month.
+
+**`e2e_github/` asserts scan results.** This replaces "the suite prints it" in the
+first #70 entry: the repo it is given holds only the kit's files, so every scan should
+pass. It opens a second pull request with a privileged pod, which checkov must fail.
+It behaves by the repo's visibility, so it takes one private repo and one public one.
+It has not run in this form yet. A run cannot create a repo.
+
+No dependency was added.

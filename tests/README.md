@@ -39,7 +39,7 @@ pytest
 | `test_post_event_transcript.py` | Each rescued Portland transcript, the delivery and the run-one and run-two run-throughs, is the original file byte for byte below its marker, names its source and caveat, and is linked from the post-event record |
 | `test_deck_order_annotation.py` | The Portland recording review's real-order annotation follows the delivered v7 file's slide order (JUNIOR DEV nineteenth, #45), names each slide as the cue card does with its 15-second window, and copies each heard time from the beat table |
 | `test_shell_lint.py` | Every published shell script under `hooks/`, `scripts/` and `guardrails-three-layer/` parses with `bash -n` and is clean at shellcheck error severity (shellcheck must be on `PATH`) |
-| `test_workflow_templates.py` | The guardrails kit's workflow templates, the root `workflows/` and this repo's own `.github/workflows/` pin every action by full commit SHA with a version comment, drop checkout credentials, grant only read permissions at workflow level, and pin trivy-action to the 0.35.0 commit GHSA-69fq-xp46-6x23 names safe (#27); `policy-check.yml`'s Kyverno step, run against a stubbed CLI, fails when the CLI fails or applies fewer policies than the files hold (#66) |
+| `test_workflow_templates.py` | The guardrails kit's workflow templates, the root `workflows/` and this repo's own `.github/workflows/` pin every action by full commit SHA with a version comment, drop checkout credentials, grant only read permissions at workflow level, and pin trivy-action to the 0.35.0 commit GHSA-69fq-xp46-6x23 names safe (#27); `policy-check.yml`'s Kyverno step, run against a stubbed CLI, fails when the CLI fails or applies fewer policies than the files hold (#66); `security-scan.yml` uses CodeQL Action v4 or later, uploads results only in a public repo or with `CODE_SCANNING` set, and its kube-linter and trivy-fs scripts, run as written, say "Nothing to check" without `k8s/`, fail when the linter wrote no results, and print Trivy's findings (#79) |
 | `test_post_event_article.py` | The post-talk article under `post-event/the-guardrails-did-not-cover-it/` quotes the 2026 session record verbatim, never says the 250 were deleted outside the quoted abstract, carries no em-dashes or en-dashes, uses American spellings, links both Ignite recordings (#36), and never quotes the Portland recording's description |
 | `test_hooks.py` | The enforcement hooks return their documented verdicts: sensitive-file and PRD-issue blocks, the ABOUTME warning, the Layer 1 commit-msg, pre-commit and pre-push gates, with `etcd --force-new-cluster` among the lines pre-commit refuses (#71), the tiered `hooks/git` pre-commit and pre-push against stubbed linters and test runners, and `check-talk-video.sh` against a stubbed `yt-dlp`; the `session-start.sh` re-anchor block after a compaction, on a clean tree and a 20,000-file dirty one, and the README wiring no hook it does not publish (#49), and the commit-message checks on commands and messages longer than a pipe buffer, the attribution library under pipefail (#34) |
 | `test_layer3_hooks.py` | Every command the Layer 3 template's `settings.json` runs is a script in its `.claude/hooks/` that git tracks as executable; `prompt-secret-scan.sh` uses Layer 1's eight secret patterns, blocks a prompt carrying any of them without echoing the value, and lets clean and empty prompts through (#47); no hook names a system tempdir, `stop-run-tests.sh` writes each stubbed suite's output to the project's `tmp/claude-tests.log` and a `tmp/` it creates ignores itself, and `block-destructive-bash.sh` denies `netplan apply` until `tmp/netplan-backup-*.yaml` exists in the project (#48) |
@@ -110,13 +110,19 @@ host and again in a pod, draws an `Emergency` event carrying that marker (#67).
 repo it is given and protects its `main`, so no declared command runs it. It
 fails when the variable is unset, the repo has a commit, or `gh` is not its admin.
 
-It passed on GitHub on 2026-12-25, on a private repo (`decisions.md`, #70).
+Its branch protection checks passed on GitHub on 2026-12-25, on a private repo
+(`decisions.md`, #70). Its scan checks have not yet been run to a pass (#79).
 
 It runs `START_HERE.md`'s Layer 1 section, its push and Path A as written, and checks
 that Path A exits 0, that `main` then requires the checks the guide names, and that
 `evaluate.sh` reports PASS for branch protection. It then commits the Layer 3
 section on a branch, opens a pull request, and checks that each required check was
-matched to a finished `security-scan` job. The scans' own results are printed (#70).
+matched to a finished `security-scan` job (#70). Every `security-scan` job must pass
+there, since the repo holds only the kit's files. On a public repo the checkov and
+trivy-fs results must be listed by GitHub's code scanning API for that pull
+request. On a private one the upload step must be skipped. A second pull request
+adds a privileged pod, and checkov must fail in its scan step and name the rule in
+the job's log (#79).
 
 ## Adding tests
 

@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import subprocess
@@ -95,6 +96,122 @@ def test_trivy_action_is_the_advisory_safe_release() -> None:
     """GHSA-69fq-xp46-6x23 names 0.35.0 the one trivy-action tag the March 2026 compromise did not rewrite."""
     refs = [ref for template in TEMPLATES for _, ref, _ in _uses(template) if "trivy-action" in ref]
     assert refs == ["aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1"]
+
+
+SECURITY_SCAN = TEMPLATE_DIR / "security-scan.yml"
+
+
+def _security_scan_jobs() -> dict[str, str]:
+    """Each job of security-scan.yml by name, as text."""
+    jobs = SECURITY_SCAN.read_text(encoding="utf-8").split("\njobs:\n")[1]
+    parts = re.split(r"^  ([\w-]+):\n", jobs, flags=re.MULTILINE)
+    return dict(zip(parts[1::2], parts[2::2], strict=True))
+
+
+def _steps(job: str) -> list[str]:
+    """A job's steps as text, each from its dash to the next one."""
+    return re.split(r"^      - ", job.split("    steps:\n")[1], flags=re.MULTILINE)[1:]
+
+
+def _security_scan_script(job: str, name: str) -> str:
+    """The script of the one step with this name in a security-scan.yml job."""
+    steps = [step for step in _steps(_security_scan_jobs()[job]) if step.startswith(f"name: {name}\n")]
+    assert len(steps) == 1, f"{job} has {len(steps)} steps named {name!r}"
+    return textwrap.dedent(steps[0].split("        run: |\n")[1])
+
+
+def _run_security_scan_script(job: str, name: str, repo: Path) -> subprocess.CompletedProcess[str]:
+    output = repo / "github_output"
+    output.touch()
+    return subprocess.run(
+        ["bash", "-e", "-c", _security_scan_script(job, name)],
+        cwd=repo,
+        env={**os.environ, "GITHUB_OUTPUT": str(output)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def test_codeql_action_is_a_supported_major() -> None:
+    """GitHub deprecates CodeQL Action v3 in December 2026 and names v4 its successor (#79)."""
+    found = [
+        (template.name, version)
+        for template in TEMPLATES
+        for _, ref, rest in _uses(template)
+        if ref.startswith("github/codeql-action/")
+        for version in re.findall(r"# v(\d+)", rest)
+    ]
+    assert found, "no template uses the CodeQL action"
+    assert all(int(major) >= 4 for _, major in found), found
+
+
+def test_results_are_uploaded_only_where_github_takes_them() -> None:
+    """A private repo without Code Security refuses the upload, which failed a clean scan (#79)."""
+    env = _top_level_block(SECURITY_SCAN, "env")
+    assert "CODE_SCANNING: ${{ !github.event.repository.private || vars.CODE_SCANNING == 'true' }}" in env
+    uploading = {}
+    for name, job in _security_scan_jobs().items():
+        uploads = [step for step in _steps(job) if "github/codeql-action/upload-sarif@" in step]
+        if uploads:
+            uploading[name] = job
+        for step in uploads:
+            assert re.search(r"^        if: .*env\.CODE_SCANNING == 'true'$", step, re.MULTILINE), f"{name}: {step}"
+    assert uploading.keys() == {"checkov", "trivy-fs", "kube-linter"}
+    for name, job in uploading.items():
+        granted = re.findall(r"^      ([\w-]+: \w+)", job.split("    steps:\n")[0], re.MULTILINE)
+        assert {"contents: read", "security-events: write", "actions: read"} == set(granted), name
+
+
+def test_a_failed_scan_fails_its_required_job() -> None:
+    """Skipping the upload must not be what lets a violation through."""
+    for name in ("checkov", "trivy-fs"):
+        job = _security_scan_jobs()[name]
+        assert "continue-on-error" not in job and "soft_fail" not in job, name
+
+
+@pytest.mark.parametrize("exists", [True, False], ids=["k8s", "no-k8s"])
+def test_kube_linter_runs_only_when_there_is_a_directory_to_lint(tmp_path: Path, exists: bool) -> None:
+    if exists:
+        (tmp_path / "k8s").mkdir()
+    result = _run_security_scan_script("kube-linter", "find manifests", tmp_path)
+    assert result.returncode == 0, result.stderr
+    assert (tmp_path / "github_output").read_text(encoding="utf-8") == ("found=true\n" if exists else "")
+    assert ("Nothing to check" in result.stdout) is not exists
+    after = _steps(_security_scan_jobs()["kube-linter"])[2:]
+    assert len(after) == 3
+    for step in after:
+        assert re.search(r"^        if: steps\.manifests\.outputs\.found == 'true'", step, re.MULTILINE), step
+
+
+@pytest.mark.parametrize(
+    ("sarif", "code"),
+    [
+        ('{"runs": [{"results": [{"ruleId": "privileged-container"}]}]}', 0),
+        ('{"runs": [{"results": []}]}', 0),
+        ("", 1),
+        (None, 1),
+    ],
+    ids=["findings", "clean", "empty-file", "no-file"],
+)
+def test_kube_linter_fails_when_the_linter_wrote_no_results(tmp_path: Path, sarif: str | None, code: int) -> None:
+    """kube-linter writes an empty file when it cannot load the directory or finds no object in it."""
+    if sarif is not None:
+        (tmp_path / "kube-linter.sarif").write_text(sarif, encoding="utf-8")
+    result = _run_security_scan_script("kube-linter", "check the linter ran", tmp_path)
+    assert result.returncode == code, result.stdout + result.stderr
+    assert ("::error::" in result.stdout) is (code == 1)
+
+
+def test_trivy_findings_are_printed_where_there_is_no_upload(tmp_path: Path) -> None:
+    finding = {
+        "message": {"text": "Severity: HIGH\nMessage: runs privileged"},
+        "locations": [{"physicalLocation": {"artifactLocation": {"uri": "k8s/pod.yaml"}}}],
+    }
+    (tmp_path / "trivy-fs.sarif").write_text(json.dumps({"runs": [{"results": [finding]}]}), encoding="utf-8")
+    result = _run_security_scan_script("trivy-fs", "print findings", tmp_path)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == "k8s/pod.yaml\nSeverity: HIGH\nMessage: runs privileged\n\n"
 
 
 def _policy_check_step(name: str) -> str:
