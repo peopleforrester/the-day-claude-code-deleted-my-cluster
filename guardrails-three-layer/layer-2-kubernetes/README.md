@@ -63,9 +63,9 @@ helm upgrade --install falco falcosecurity/falco -n falco --version 9.2.2 \
 ```
 
 Chart 9.2.2 is Falco 0.45.2. The `--set-file` line loads the kit's own rules.
-Without it Falco runs with its stock rules alone, and nothing says so.
-[Which of the kit's Falco rules are live](#which-of-the-kits-falco-rules-are-live)
-lists what you get.
+Without it Falco runs with its stock rules alone and prints no warning. The
+[rule table](#which-of-the-kits-falco-rules-are-live) below names the nine rules
+this install makes live and the three it does not.
 
 Falco needs a kernel with BTF and real root on the node, which includes the
 machine under a kind cluster: its eBPF probe does not load under rootless Docker

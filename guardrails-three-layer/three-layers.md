@@ -268,8 +268,8 @@ events too, which the kit does not set up.
 
 The full rule set is in
 [`./layer-2-kubernetes/falco/falco-rules-ai-agent.yaml`](./layer-2-kubernetes/falco/falco-rules-ai-agent.yaml).
-These nine are live after the
-[documented install](./layer-2-kubernetes/README.md#install):
+The [documented install](./layer-2-kubernetes/README.md#install) makes these
+nine rules live.
 
 - `AI Agent Ran kubeadm reset` (EMERGENCY)
 - `AI Agent Destructive etcdctl or etcd Invocation` (EMERGENCY)
@@ -281,8 +281,8 @@ These nine are live after the
 - `ServiceAccount Token Read By Unexpected Process` (CRITICAL)
 - `AI Agent Recursive Force Delete` (EMERGENCY)
 
-These three are not live after it. They need the `k8saudit` plugin, and Falco
-drops them when it loads the file without it:
+These three rules are not live after that install. They need the `k8saudit`
+plugin, and Falco drops them at startup when the plugin is absent.
 
 - `Pod Deleted In Kubernetes System Namespace` (CRITICAL)
 - `Exec Into Kubernetes System Pod` (CRITICAL)

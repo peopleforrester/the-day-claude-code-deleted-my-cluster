@@ -50,7 +50,7 @@ def test_the_readme_lists_every_rule_and_what_makes_it_live() -> None:
 
 def test_three_layers_lists_the_same_rules_as_live_and_not_live() -> None:
     section = THREE_LAYERS.read_text(encoding="utf-8").split("### Falco: catching what admission cannot see\n")[1]
-    live, not_live = section.split("\n---\n")[0].split("These three are not live after it.")
+    live, not_live = section.split("\n---\n")[0].split("These three rules are not live after that install.")
     rules = rules_in_file()
     for text, wanted in ((live, "syscall"), (not_live, "k8s_audit")):
         listed = dict(re.findall(r"^- `([^`]+)` \(([A-Z]+)\)", text, re.M))
