@@ -1,41 +1,46 @@
 # Block DELETE/UPDATE of cluster-critical namespaces.
 # This policy alone would have stopped the first `kubectl delete ns kube-system` of the incident.
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+#
+# The API server evaluates this one itself, from the ValidatingAdmissionPolicy that Kyverno
+# generates (vpol-protect-system-namespaces). Under the chart defaults Kyverno's own webhook
+# ignores kube-system, kube-public, kube-node-lease and the kyverno namespace.
+# While this policy audits, look for its hits where 04 says to.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
 metadata:
   name: protect-system-namespaces
 spec:
-  validationFailureAction: Audit   # flip to Enforce after one week of clean PolicyReports
-  background: false
-  rules:
-    - name: block-delete-system-namespaces
-      match:
-        any:
-          - resources:
-              kinds: [Namespace]
-              names:
-                - kube-system
-                - kube-public
-                - kube-node-lease
-                - default
-                - kyverno
-                - argocd
-                - flux-system
-                - cert-manager
-                - ingress-nginx
-                - monitoring
-                - falco
-                - gatekeeper-system
-      exclude:
-        any:
-          - subjects:
-              - kind: User
-                name: break-glass-admin
-      validate:
-        message: "Deletion/mutation of protected namespace '{{ request.object.metadata.name || request.oldObject.metadata.name }}' is not allowed."
-        deny:
-          conditions:
-            any:
-              - key: "{{ request.operation || 'BACKGROUND' }}"
-                operator: AnyIn
-                value: [DELETE, UPDATE]
+  validationActions: [Audit]   # flip to Deny after one clean week
+  evaluation:
+    background:
+      enabled: false
+  autogen:
+    validatingAdmissionPolicy:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [UPDATE, DELETE]
+        resources: [namespaces]
+        resourceNames:
+          - kube-system
+          - kube-public
+          - kube-node-lease
+          - default
+          - kyverno
+          - argocd
+          - flux-system
+          - cert-manager
+          - ingress-nginx
+          - monitoring
+          - falco
+          - gatekeeper-system
+  matchConditions:
+    - name: not-break-glass-admin
+      expression: request.userInfo.username != 'break-glass-admin'
+  validations:
+    - expression: "false"   # every request that gets this far is refused
+      message: Deletion/mutation of protected namespaces is not allowed.
+      messageExpression: >-
+        "Deletion/mutation of protected namespace '" + request.name + "' is not allowed."

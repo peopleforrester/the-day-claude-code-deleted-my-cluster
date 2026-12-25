@@ -3,7 +3,10 @@
 
 from __future__ import annotations
 
+import os
 import re
+import subprocess
+import textwrap
 from pathlib import Path
 
 import pytest
@@ -90,3 +93,62 @@ def test_trivy_action_is_the_advisory_safe_release() -> None:
     """GHSA-69fq-xp46-6x23 names 0.35.0 the one trivy-action tag the March 2026 compromise did not rewrite."""
     refs = [ref for template in TEMPLATES for _, ref, _ in _uses(template) if "trivy-action" in ref]
     assert refs == ["aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1"]
+
+
+def _run_kyverno_apply(tmp_path: Path, stdout: str, exit_code: int, *, with_manifests: bool = True) -> tuple[int, str]:
+    """policy-check.yml's kyverno apply step, in a reader's repo with two policies and a stubbed CLI."""
+    text = (TEMPLATE_DIR / "policy-check.yml").read_text(encoding="utf-8")
+    step = re.search(r"^      - name: apply\n        run: \|\n((?:          .*\n|\n)+)", text, re.MULTILINE)
+    assert step, "policy-check.yml has no apply step"
+    (tmp_path / "kyverno" / "tests").mkdir(parents=True)
+    for name in ("a.yaml", "b.yaml", "tests/kyverno-test.yaml"):
+        kind = "Test" if name.startswith("tests/") else "ValidatingPolicy"
+        (tmp_path / "kyverno" / name).write_text(f"kind: {kind}\n", encoding="utf-8")
+    if with_manifests:
+        (tmp_path / "k8s").mkdir()
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    stub = bin_dir / "kyverno"
+    stub.write_text(f"#!/bin/sh\necho \"called: $*\"\necho '{stdout}'\nexit {exit_code}\n", encoding="utf-8")
+    stub.chmod(0o755)
+    result = subprocess.run(
+        ["bash", "-e", "-c", textwrap.dedent(step.group(1))],
+        cwd=tmp_path,
+        env={**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return result.returncode, result.stdout
+
+
+def test_policy_check_passes_when_every_policy_applied(tmp_path: Path) -> None:
+    code, output = _run_kyverno_apply(tmp_path, "Applying 2 policy rule(s) to 1 resource(s)...", 0)
+    assert code == 0, output
+    assert "called: apply kyverno/a.yaml kyverno/b.yaml --resource k8s/" in output
+
+
+def test_policy_check_fails_and_prints_when_the_cli_fails(tmp_path: Path) -> None:
+    code, output = _run_kyverno_apply(tmp_path, "Error: failed to compile policy", 1)
+    assert code != 0
+    assert "failed to compile policy" in output
+
+
+@pytest.mark.parametrize("applied", ["Applying 1 policy rule(s)", "Applying 0 policy rule(s)", "something else"])
+def test_policy_check_fails_when_the_cli_skipped_a_policy(tmp_path: Path, applied: str) -> None:
+    """Kyverno CLI 1.20.0 exits 0 after skipping a file it cannot parse."""
+    code, output = _run_kyverno_apply(tmp_path, applied, 0)
+    assert code != 0, output
+    assert "::error::" in output
+
+
+def test_policy_check_says_so_when_there_is_nothing_to_check(tmp_path: Path) -> None:
+    code, output = _run_kyverno_apply(tmp_path, "unused", 1, with_manifests=False)
+    assert code == 0, output
+    assert "Nothing to check" in output and "called:" not in output
+
+
+def test_policy_check_pins_a_cli_that_reads_policies_kyverno_io() -> None:
+    text = (TEMPLATE_DIR / "policy-check.yml").read_text(encoding="utf-8")
+    release = re.search(r"release: v(\d+)\.(\d+)\.\d+$", text, re.MULTILINE)
+    assert release and (int(release.group(1)), int(release.group(2))) >= (1, 20), "the kit's policies are v1 types"

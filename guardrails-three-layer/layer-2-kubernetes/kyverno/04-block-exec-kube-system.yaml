@@ -1,32 +1,47 @@
 # Deny kubectl exec into protected namespaces.
 # Prevents the "get a shell in a kube-apiserver pod and run etcdctl" escalation path.
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+#
+# The API server evaluates this one itself, from the ValidatingAdmissionPolicy that Kyverno
+# generates (vpol-block-exec-into-system-pods). Under the chart defaults Kyverno's webhook is
+# not called for kube-system, so a webhook-only policy would never see the exec it is for.
+#
+# While it audits, a hit makes no PolicyReport or event. It is an annotation in the API server's
+# audit log, validation.policy.admission.k8s.io/validation_failure, and a count in the metric
+# apiserver_validating_admission_policy_check_total{enforcement_action="audit"}.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
 metadata:
   name: block-exec-into-system-pods
 spec:
-  validationFailureAction: Audit
-  background: false
-  rules:
-    - name: deny-exec-in-protected-namespaces
-      match:
-        any:
-          - resources:
-              kinds: [PodExecOptions]
-      preconditions:
-        all:
-          - key: "{{ request.namespace }}"
-            operator: AnyIn
-            value:
-              - kube-system
-              - kube-public
-              - kube-node-lease
-              - kyverno
-              - argocd
-              - flux-system
-              - cert-manager
-              - falco
-              - gatekeeper-system
-      validate:
-        message: "Exec into pods in '{{ request.namespace }}' is forbidden."
-        deny: {}
+  validationActions: [Audit]
+  evaluation:
+    background:
+      enabled: false
+  autogen:
+    validatingAdmissionPolicy:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CONNECT]
+        resources: [pods/exec]
+  matchConditions:
+    - name: protected-namespace
+      expression: >-
+        request.namespace in [
+          'kube-system',
+          'kube-public',
+          'kube-node-lease',
+          'kyverno',
+          'argocd',
+          'flux-system',
+          'cert-manager',
+          'falco',
+          'gatekeeper-system'
+        ]
+  validations:
+    - expression: "false"   # every request that gets this far is refused
+      message: Exec into pods in protected namespaces is forbidden.
+      messageExpression: >-
+        "Exec into pods in '" + request.namespace + "' is forbidden."

@@ -1,52 +1,68 @@
 # Pod Security Standards (baseline + selected restricted checks) in Kyverno form.
 # Complements the namespace-label-based built-in PSA enforcer.
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
 metadata:
   name: pss-baseline-ai-guardrails
 spec:
-  validationFailureAction: Audit
-  background: true
-  rules:
-    - name: disallow-privileged-containers
-      match:
-        any:
-          - resources:
-              kinds: [Pod]
-      validate:
-        message: "securityContext.privileged must be false on every container."
-        pattern:
-          spec:
-            =(ephemeralContainers):
-              - =(securityContext):
-                  =(privileged): "false"
-            =(initContainers):
-              - =(securityContext):
-                  =(privileged): "false"
-            containers:
-              - =(securityContext):
-                  =(privileged): "false"
-    - name: disallow-host-namespaces
-      match:
-        any:
-          - resources:
-              kinds: [Pod]
-      validate:
-        message: "hostNetwork, hostPID, hostIPC must be false."
-        pattern:
-          spec:
-            =(hostPID): "false"
-            =(hostIPC): "false"
-            =(hostNetwork): "false"
-    - name: disallow-privilege-escalation
-      match:
-        any:
-          - resources:
-              kinds: [Pod]
-      validate:
-        message: "allowPrivilegeEscalation must be false."
-        pattern:
-          spec:
-            containers:
-              - securityContext:
-                  allowPrivilegeEscalation: "false"
+  validationActions: [Audit]
+  evaluation:
+    background:
+      enabled: true
+  autogen:
+    podControllers:
+      controllers: [daemonsets, deployments, statefulsets, replicasets, replicationcontrollers, jobs, cronjobs]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  matchConditions:
+    # An update that leaves the pod spec alone, such as Kubernetes removing a finalizer
+    # from a finished Job's pod, must pass even when the pod predates this policy.
+    - name: pod-spec-is-new-or-changed
+      expression: request.operation != 'UPDATE' || object.spec != oldObject.spec
+  validations:
+    # disallow-privileged-containers
+    - expression: >-
+        (object.spec.containers
+          + object.spec.?initContainers.orValue([])
+          + object.spec.?ephemeralContainers.orValue([]))
+          .all(c, c.?securityContext.?privileged.orValue(false) == false)
+      message: securityContext.privileged must be false on every container.
+    # disallow-host-namespaces
+    - expression: >-
+        object.spec.?hostPID.orValue(false) == false
+          && object.spec.?hostIPC.orValue(false) == false
+          && object.spec.?hostNetwork.orValue(false) == false
+      message: hostNetwork, hostPID, hostIPC must be false.
+    # disallow-privilege-escalation: the field must be set, and set to false
+    - expression: >-
+        object.spec.containers
+          .all(c, c.?securityContext.?allowPrivilegeEscalation.orValue(true) == false)
+      message: allowPrivilegeEscalation must be false.
+---
+# `kubectl debug` adds its container through pods/ephemeralcontainers. That subresource has a
+# policy of its own because a background scan cannot read it: with scans on, Kyverno reports the
+# whole policy as not ready.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: pss-baseline-ai-guardrails-debug
+spec:
+  validationActions: [Audit]
+  evaluation:
+    background:
+      enabled: false
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [UPDATE]
+        resources: [pods/ephemeralcontainers]
+  validations:
+    - expression: >-
+        object.spec.?ephemeralContainers.orValue([])
+          .all(c, c.?securityContext.?privileged.orValue(false) == false)
+      message: securityContext.privileged must be false on every ephemeral container.

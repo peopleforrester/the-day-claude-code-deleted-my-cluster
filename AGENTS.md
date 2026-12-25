@@ -123,8 +123,12 @@ version comment's tag names on GitHub; and
 llm-coding-workflow helper, on that repo's `staging` and at the commit its
 header names, apart from its header comment; and scripts-knowledge's live
 `sk-tmp-check`, run at the repo root, prints no "a system tempdir path"
-finding. It needs the network, `git`, the `e2e` dependency group's pinned
-`yt-dlp`, and `gh` with read access to `peopleforrester/conference-knowledge`,
+finding; and the kit's five Kyverno files, applied to a kind cluster the suite
+creates and deletes with a kubeconfig of its own, are accepted by Kyverno
+1.20.0, refuse their bad cases once set to `Deny`, and load in the CLI release
+`policy-check.yml` pins. It needs the network, `git`, `docker`, `kind`,
+`kubectl`, `helm`, the `e2e` dependency group's pinned `yt-dlp`, and `gh` with
+read access to `peopleforrester/conference-knowledge`,
 `peopleforrester/llm-coding-workflow` and `peopleforrester/scripts-knowledge`,
 which are private, and fails when any is missing.
 

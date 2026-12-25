@@ -41,11 +41,33 @@ jobs:
           persist-credentials: false
       - uses: kyverno/action-install-cli@fcee92fca5c883169ef9927acf543e0b5fc58289 # v0.2.0
         with:
-          release: v1.12.5
+          release: v1.20.0
       - name: apply
         run: |
-          if [[ -d kyverno ]]; then
-              kyverno apply kyverno/ --resource k8s/ --resource manifests/ --policy-report 2>/dev/null || true
+          set -euo pipefail
+          shopt -s nullglob
+          # Files directly in kyverno/ only: kyverno/tests/ holds the test step's files.
+          policies=(kyverno/*.yaml kyverno/*.yml)
+          resources=()
+          for dir in k8s manifests; do
+              if [[ -d "$dir" ]]; then resources+=(--resource "$dir/"); fi
+          done
+          if (( ${#policies[@]} == 0 || ${#resources[@]} == 0 )); then
+              echo "Nothing to check: no policy files in kyverno/, or neither k8s/ nor manifests/ exists."
+              exit 0
+          fi
+          if ! report="$(kyverno apply "${policies[@]}" "${resources[@]}" 2>&1)"; then
+              echo "$report"
+              exit 1
+          fi
+          echo "$report"
+          # The CLI skips a policy it cannot parse and still exits 0, so compare
+          # the number it applied with the number in the files.
+          written="$(awk '/^kind: *(Namespaced)?(Image)?ValidatingPolicy/ {n++} END {print n+0}' "${policies[@]}")"
+          applied="$(awk '/^Applying [0-9]+ policy rule/ {n=$2} END {print n+0}' <<< "$report")"
+          if (( applied == 0 || applied < written )); then
+              echo "::error::kyverno applied ${applied} policies and kyverno/ holds ${written}. Run kyverno apply with -v 4 to see what it skipped."
+              exit 1
           fi
       - name: test
         run: |

@@ -150,8 +150,9 @@ mails on every Monday's run.
 - E2E: `uv run --group e2e pytest -q e2e`. Checks the linked recordings and the
   video check against live YouTube, and each delivery tag's report on its
   conference-knowledge issue, the extractor against llm-coding-workflow, and
-  `sk-tmp-check` from scripts-knowledge over the repo; needs the network, the
-  pinned `yt-dlp`, and `gh` with read access to conference-knowledge,
+  `sk-tmp-check` from scripts-knowledge over the repo, and the kit's Kyverno
+  policies on a kind cluster it creates; needs the network, `docker`, `kind`,
+  `kubectl`, `helm`, the pinned `yt-dlp`, and `gh` with read access to conference-knowledge,
   llm-coding-workflow and scripts-knowledge.
 - CI: none configured.
 
@@ -397,3 +398,10 @@ mails on every Monday's run.
   `git init` (#65): `tests/test_kit_empty_repo_install.py` runs the commands
   read from `START_HERE.md`, and the guide quotes the scores that run gives,
   Layer 1 6/7 and Layer 3 5/6 (`decisions.md`)
+- 2026-12-25 the kit's five Kyverno files are `policies.kyverno.io/v1` types for
+  Kyverno 1.20.0, still in audit mode (#66). The API server evaluates 01 and 04
+  itself, because chart defaults keep Kyverno's webhook away from `kube-system`.
+  `e2e/test_kit_layer2_live.py` proves each one on a kind cluster, and
+  `policy-check.yml` runs CLI v1.20.0 and fails when it does. The kit's install
+  docs still show the `validationFailureAction` steps, which no longer match the
+  files; #68 owns them (`decisions.md`).

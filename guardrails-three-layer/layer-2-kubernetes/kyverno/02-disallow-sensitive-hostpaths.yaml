@@ -1,54 +1,65 @@
 # Block pods mounting host paths that allow node-level escalation.
 # Directly addresses the incident vector: a pod mounting /var/lib/etcd or /etc/netplan
 # and running destructive host commands from inside the container.
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
 metadata:
   name: disallow-sensitive-hostpaths
 spec:
-  validationFailureAction: Audit
-  background: true
-  rules:
-    - name: block-control-plane-hostpaths
-      match:
-        any:
-          - resources:
-              kinds: [Pod]
-      validate:
-        message: "HostPath '{{ element.hostPath.path }}' is forbidden (/etc/kubernetes, /var/lib/etcd, /etc/netplan, /var/lib/kubelet, /, /proc, /sys, container-runtime sockets)."
-        foreach:
-          - list: "request.object.spec.volumes[?hostPath]"
-            deny:
-              conditions:
-                any:
-                  - key: "{{ element.hostPath.path }}"
-                    operator: AnyIn
-                    value:
-                      - /
-                      - /etc
-                      - /etc/kubernetes
-                      - /etc/netplan
-                      - /etc/cni
-                      - /var
-                      - /var/lib
-                      - /var/lib/etcd
-                      - /var/lib/kubelet
-                      - /var/lib/docker
-                      - /var/lib/containerd
-                      - /var/run
-                      - /var/run/docker.sock
-                      - /var/run/containerd/containerd.sock
-                      - /proc
-                      - /sys
-                      - /root
-                      - /home
-                      - /boot
-                  - key: "{{ regex_match('^/etc/kubernetes(/.*)?$', element.hostPath.path) }}"
-                    operator: Equals
-                    value: true
-                  - key: "{{ regex_match('^/var/lib/etcd(/.*)?$', element.hostPath.path) }}"
-                    operator: Equals
-                    value: true
-                  - key: "{{ regex_match('^/etc/netplan(/.*)?$', element.hostPath.path) }}"
-                    operator: Equals
-                    value: true
+  validationActions: [Audit]
+  evaluation:
+    background:
+      enabled: true
+  autogen:
+    podControllers:
+      controllers: [daemonsets, deployments, statefulsets, replicasets, replicationcontrollers, jobs, cronjobs]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  matchConditions:
+    # An update that leaves the pod spec alone, such as Kubernetes removing a finalizer
+    # from a finished Job's pod, must pass even when the pod predates this policy.
+    - name: pod-spec-is-new-or-changed
+      expression: request.operation != 'UPDATE' || object.spec != oldObject.spec
+  variables:
+    - name: forbiddenPaths
+      expression: >-
+        [
+          '/',
+          '/etc',
+          '/etc/kubernetes',
+          '/etc/netplan',
+          '/etc/cni',
+          '/var',
+          '/var/lib',
+          '/var/lib/etcd',
+          '/var/lib/kubelet',
+          '/var/lib/docker',
+          '/var/lib/containerd',
+          '/var/run',
+          '/var/run/docker.sock',
+          '/var/run/containerd/containerd.sock',
+          '/proc',
+          '/sys',
+          '/root',
+          '/home',
+          '/boot'
+        ]
+    - name: badPaths
+      expression: >-
+        object.spec.?volumes.orValue([])
+          .filter(v, has(v.hostPath))
+          .map(v, v.hostPath.path)
+          .filter(p, p in variables.forbiddenPaths
+            || p.matches('^/etc/kubernetes(/.*)?$')
+            || p.matches('^/var/lib/etcd(/.*)?$')
+            || p.matches('^/etc/netplan(/.*)?$'))
+  validations:
+    - expression: size(variables.badPaths) == 0
+      message: >-
+        This hostPath is forbidden (/etc/kubernetes, /var/lib/etcd, /etc/netplan, /var/lib/kubelet, /, /proc, /sys, container-runtime sockets).
+      messageExpression: >-
+        "HostPath '" + variables.badPaths.join(', ') + "' is forbidden (/etc/kubernetes, /var/lib/etcd, /etc/netplan, /var/lib/kubelet, /, /proc, /sys, container-runtime sockets)."

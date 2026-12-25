@@ -39,7 +39,7 @@ pytest
 | `test_post_event_transcript.py` | Each rescued Portland transcript, the delivery and the run-one and run-two run-throughs, is the original file byte for byte below its marker, names its source and caveat, and is linked from the post-event record |
 | `test_deck_order_annotation.py` | The Portland recording review's real-order annotation follows the delivered v7 file's slide order (JUNIOR DEV nineteenth, #45), names each slide as the cue card does with its 15-second window, and copies each heard time from the beat table |
 | `test_shell_lint.py` | Every published shell script under `hooks/`, `scripts/` and `guardrails-three-layer/` parses with `bash -n` and is clean at shellcheck error severity (shellcheck must be on `PATH`) |
-| `test_workflow_templates.py` | The guardrails kit's workflow templates pin every action by full commit SHA with a version comment, drop checkout credentials, grant only read permissions at workflow level, and pin trivy-action to the 0.35.0 commit GHSA-69fq-xp46-6x23 names safe (#27) |
+| `test_workflow_templates.py` | The guardrails kit's workflow templates pin every action by full commit SHA with a version comment, drop checkout credentials, grant only read permissions at workflow level, and pin trivy-action to the 0.35.0 commit GHSA-69fq-xp46-6x23 names safe (#27); `policy-check.yml`'s Kyverno step, run against a stubbed CLI, fails when the CLI fails or applies fewer policies than the files hold (#66) |
 | `test_post_event_article.py` | The post-talk article under `post-event/the-guardrails-did-not-cover-it/` quotes the 2026 session record verbatim, never says the 250 were deleted outside the quoted abstract, carries no em-dashes or en-dashes, uses American spellings, links both Ignite recordings (#36), and never quotes the Portland recording's description |
 | `test_hooks.py` | The enforcement hooks return their documented verdicts: sensitive-file and PRD-issue blocks, the ABOUTME warning, the Layer 1 commit-msg, pre-commit and pre-push gates, the tiered `hooks/git` pre-commit and pre-push against stubbed linters and test runners, and `check-talk-video.sh` against a stubbed `yt-dlp`; the `session-start.sh` re-anchor block after a compaction, on a clean tree and a 20,000-file dirty one, and the README wiring no hook it does not publish (#49), and the commit-message checks on commands and messages longer than a pipe buffer, the attribution library under pipefail (#34) |
 | `test_layer3_hooks.py` | Every command the Layer 3 template's `settings.json` runs is a script in its `.claude/hooks/` that git tracks as executable; `prompt-secret-scan.sh` uses Layer 1's eight secret patterns, blocks a prompt carrying any of them without echoing the value, and lets clean and empty prompts through (#47); no hook names a system tempdir, `stop-run-tests.sh` writes each stubbed suite's output to the project's `tmp/claude-tests.log` and a `tmp/` it creates ignores itself, and `block-destructive-bash.sh` denies `netplan apply` until `tmp/netplan-backup-*.yaml` exists in the project (#48) |
@@ -49,6 +49,7 @@ pytest
 | `test_tmp_waivers.py` | 133 lines in 37 files under `incident/session-artifacts/` end with the one `tmp-ok:` comment `incident/REDACTIONS.md` quotes, each on a shell line naming a system tempdir, and the recovered text of those lines matches a pinned digest (#48) |
 | `test_guardrails_kit.py` | The kit's `install-layer-2.sh` applies the ValidatingAdmissionPolicy when a long `kubectl api-resources` listing names it, or when discovery partly fails, and skips it when absent; `evaluate.sh` passes the Falco, ai-workspace and workflow checks and reaches the cluster-admin audit when each listing matches early and runs on long past it. kubectl, gh and pre-commit are stubbed (#34) |
 | `test_kit_empty_repo_install.py` | `START_HERE.md`'s own Layer 1 and Layer 3 commands, read from the document, run in order in a repo made with `git init`, with the `dev` group's pinned `pre-commit` on `PATH` and without it: each exits 0, the verify step's commit is refused with the text after `# expect:`, and `evaluate.sh` gives the scores the guide quotes with only branch protection and `~/.claude/settings.json` open. The Layer 1 README and `install-hooks.sh` give the same verify step, and `install-layer-1.sh` then `install-layer-3.sh` reach the same scores (#65) |
+| `test_kit_layer2_e2e_guard.py` | `e2e/test_kit_layer2_live.py`, run in a child pytest with its tools stubbed, fails and names what is missing when `docker`, `kind`, `kubectl` or `helm` is off `PATH` or docker does not answer; when its setup fails it deletes the cluster it named, and no command sees any kubeconfig but its own (#66) |
 | `test_e2e_declaration.py` | AGENTS.md declares the E2E command exactly once, its suite in `e2e/` sits outside the Test command's `testpaths`, and the `e2e` group pins `yt-dlp` |
 | `test_e2e_template.py` | Each `workflows/` template's pytest step, run under GitHub's default `bash -e` against a stubbed `uv`, fails when the suite exits 1, 2, 4 or 5 (no tests collected) and passes on 0; no step carries `\|\|`, `set +e`, `exit 0` or `continue-on-error`, and `e2e.yml`'s pytest command has no fallback (#42) |
 
@@ -58,8 +59,10 @@ pytest
 `uv run --group e2e pytest -q e2e` (the `E2E command:` in AGENTS.md). They
 need the network, the `e2e` group's pinned `yt-dlp`, and `gh` with read access
 to the private `peopleforrester/conference-knowledge`,
-`peopleforrester/llm-coding-workflow` and `peopleforrester/scripts-knowledge`,
-and fail rather than skip when any is missing.
+`peopleforrester/llm-coding-workflow` and `peopleforrester/scripts-knowledge`.
+`test_kit_layer2_live.py` needs `docker`, `kind`, `kubectl` and `helm` instead of
+`gh`; it takes two to three minutes, most of it building the cluster. All of
+them fail rather than skip when something is missing.
 
 | File | What's asserted |
 |---|---|
@@ -67,6 +70,7 @@ and fail rather than skip when any is missing.
 | `e2e/test_tag_reports_live.py` | Each tag in AGENTS.md's "Tags so far" table is named, with its event id, in the body or a comment of the conference-knowledge issue its "Reported in" cell cites, read live through `gh` (#32) |
 | `e2e/test_extractor_sync_live.py` | `hooks/claude-code/lib/extract_commit_message.py` below its header comment is byte for byte the live `scripts/git-hooks/lib/extract_commit_message.py` on llm-coding-workflow's `staging` and at the commit its header names, read through `gh`, and its header only adds comment lines to the live one (#51) |
 | `e2e/test_tmp_check_live.py` | scripts-knowledge's live `sk-tmp-check` (with the `tmp_writes.py` and `shell_text.py` it runs), fetched from `main` through `gh` into the checkout's `tmp/` and run at the repo root, runs and prints no "a system tempdir path" finding; a probe `/tmp` path still draws that wording, so a reworded checker fails rather than passing unread (#57) |
+| `e2e/test_kit_layer2_live.py` | The kit's five Kyverno files, applied as shipped to a kind cluster the test creates with Kyverno 1.20.0, are `policies.kyverno.io/v1`, audit, and report ready; set to `Deny`, each refuses its bad case by name and allows an ordinary request, still covers every namespace, path, role and pod controller the `ClusterPolicy` versions did, and 01 and 05 let `break-glass-admin` through; `policy-check.yml`'s Kyverno step passes and fails as it should on the CLI release it pins (#66) |
 
 ## Adding tests
 

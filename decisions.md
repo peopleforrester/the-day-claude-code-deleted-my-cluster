@@ -931,3 +931,58 @@ protection is turned on, because a direct push to `main` is refused after it.
 **Dev dependency: `pre-commit==4.7.0`**, the current release on 2026-12-25. The
 test needs the real program, because the failure it guards against is
 pre-commit's own refusal. `uv lock` also moved `packaging` from 26.2 to 26.4.
+
+## 2026-12-25 · The kit's Kyverno policies are policies.kyverno.io types (#66)
+
+The five files are now `policies.kyverno.io/v1` `ValidatingPolicy` objects for
+Kyverno 1.20.0 (chart 3.10.0, the current stable release on 2026-12-25). They
+still ship in `Audit`. Everything below was run on kind with chart defaults.
+
+**The API server evaluates 01 and 04 itself.** With the chart's defaults and a
+policy that only Kyverno's webhook evaluates, set to `Deny`, an exec into the
+etcd pod in `kube-system` went through, and so did changes to the namespaces
+`kube-node-lease` and `kyverno`. The webhook leaves out `kube-system` and
+`kyverno`, and `resourceFilters` drops the rest. Both files now set
+`autogen.validatingAdmissionPolicy.enabled`, so Kyverno generates a
+ValidatingAdmissionPolicy that no chart setting filters.
+
+Opening the webhook to `kube-system` through chart values was rejected. That
+webhook fails closed, so with Kyverno down it would block the control plane's own
+namespace. It would also depend on every reader installing with those values. The
+generated policy still refused the exec with Kyverno scaled to zero.
+
+What this costs:
+
+- While 01 and 04 audit, a hit makes no PolicyReport and no Kyverno event. It
+  goes to the API server's audit log and to a metric, both named in 04. Kyverno
+  never made a report for a delete or an exec, but it did make events.
+- In `Deny`, 01 refuses updates to `kube-system`, `kube-node-lease` and `kyverno`
+  that chart defaults used to let through. Label them as `break-glass-admin`.
+
+**02, 03 and 05 stay on the webhook.** 02 and 03 need Kyverno's pod-controller
+rules, which exclude a generated policy. 05 keeps its audit events. None of the
+three sees `kube-system` or `kyverno` under chart defaults, so a RoleBinding to
+`cluster-admin` made inside `kube-system` still passes 05. The old files had the
+same gap.
+
+**An update that leaves the pod spec unchanged passes 02 and 03.** The old type
+let an object that already broke a policy be updated, and this type has no such
+setting. Without the condition, a finished Job whose pod predates `Deny` hung,
+because Kubernetes could not take its finalizer off the pod.
+
+**03 has a second object, `pss-baseline-ai-guardrails-debug`.** The old type
+covered `pods/ephemeralcontainers`, which `kubectl debug` uses, by default. Listed
+in the main policy, it makes Kyverno report the policy as not ready, because the
+chart gives the reports controller no access to it.
+
+**`policy-check.yml` counts what the CLI applied.** Kyverno CLI 1.20.0 skips a
+policy file it cannot parse and exits 0, so dropping `|| true` was not enough. The
+step also stops passing `kyverno/tests/` to `apply`, since one test file there
+made the CLI load no policies at all. A manifest that breaks a policy now fails
+the job even while the policy audits.
+
+**The live test calls Helm with `--wait=legacy`.** Helm 4.2.1's default wait sat
+for its full five minutes before the chart's first pre-install hook here. The
+cause was not found.
+
+No dependency was added.
