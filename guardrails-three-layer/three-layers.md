@@ -156,8 +156,8 @@ All six follow the same shape, match, exclude, validate-deny.
   `/var/lib/etcd`, `/etc/netplan`, `/etc/kubernetes`, `/`, `/proc`,
   `/sys`, container-runtime sockets. Directly addresses the incident
   vector. It ignores extra slashes and `.` segments, so `//etc/` is
-  refused too. It names the Docker and containerd sockets under both `/run`
-  and `/var/run`, which is a link to `/run` on current Linux.
+  refused too. It names the Docker, containerd, CRI-O and k3s sockets under
+  both `/run` and `/var/run`, which is a link to `/run` on current Linux.
 - **`03-pss-baseline.yaml`**: privileged containers, host namespaces
   (`hostNetwork`, `hostPID`, `hostIPC`), privilege escalation.
 - **`04-block-exec-kube-system.yaml`**: `kubectl exec` into protected

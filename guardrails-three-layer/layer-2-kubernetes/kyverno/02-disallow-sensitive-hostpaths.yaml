@@ -36,8 +36,10 @@ spec:
           '/var/lib',
           '/run',
           '/run/docker.sock',
+          '/run/k3s',
           '/var/run',
-          '/var/run/docker.sock'
+          '/var/run/docker.sock',
+          '/var/run/k3s'
         ]
     # Matched with everything below them.
     - name: forbiddenTrees
@@ -52,6 +54,10 @@ spec:
           '/var/lib/containerd',
           '/run/containerd',
           '/var/run/containerd',
+          '/run/crio',
+          '/var/run/crio',
+          '/run/k3s/containerd',
+          '/var/run/k3s/containerd',
           '/proc',
           '/sys',
           '/root',
@@ -67,11 +73,12 @@ spec:
     - name: falcoPaths
       expression: >-
         variables.isFalco ? ['/boot', '/etc', '/proc', '/sys/kernel'] : []
-    # Falco asks containerd for container names here. Its chart mounts the directory writable, and
-    # a read-only mount would not stop a pod from using the socket.
+    # Falco asks containerd, CRI-O or k3s's containerd for container names here. Its chart mounts
+    # all three directories writable on every node, and a read-only mount would not stop a pod from
+    # using the socket.
     - name: falcoWritablePaths
       expression: >-
-        variables.isFalco ? ['/run/containerd'] : []
+        variables.isFalco ? ['/run/containerd', '/run/crio', '/run/k3s/containerd'] : []
     - name: writableMounts
       expression: >-
         (object.spec.containers

@@ -44,9 +44,14 @@ FORBIDDEN_PATHS = (
     "/var/lib/docker /var/lib/containerd /var/run /var/run/docker.sock "
     "/var/run/containerd/containerd.sock /proc /sys /root /home /boot"
 ).split()
-# /var/run is a link to /run on current Linux, so 02 covers the sockets by both names (#80).
-RUN_PATHS = "/run /run/docker.sock /run/containerd /run/containerd/containerd.sock /var/run/containerd".split()
-# The directories 02 covers whole, as decisions.md lists them (#74, #80), each with a path below it.
+# /var/run is a link to /run on current Linux, so 02 covers the sockets by both names (#80, #84).
+RUN_PATHS = (
+    "/run /run/docker.sock /run/containerd /run/containerd/containerd.sock /var/run/containerd "
+    "/run/crio /run/crio/crio.sock /var/run/crio /var/run/crio/crio.sock "
+    "/run/k3s /run/k3s/containerd /run/k3s/containerd/containerd.sock "
+    "/var/run/k3s /var/run/k3s/containerd /var/run/k3s/containerd/containerd.sock"
+).split()
+# The directories 02 covers whole, as decisions.md lists them (#74, #80, #84), each with a path below it.
 FORBIDDEN_BELOW = {
     "/etc/kubernetes": "/etc/kubernetes/pki",
     "/etc/netplan": "/etc/netplan/01-netcfg.yaml",
@@ -57,6 +62,10 @@ FORBIDDEN_BELOW = {
     "/var/lib/containerd": "/var/lib/containerd/io.containerd.content.v1.content",
     "/run/containerd": "/run/containerd/io.containerd.runtime.v2.task",
     "/var/run/containerd": "/var/run/containerd/containerd.sock.ttrpc",
+    "/run/crio": "/run/crio/crio.sock",
+    "/var/run/crio": "/var/run/crio/crio.sock",
+    "/run/k3s/containerd": "/run/k3s/containerd/containerd.sock",
+    "/var/run/k3s/containerd": "/var/run/k3s/containerd/containerd.sock",
     "/proc": "/proc/sys/kernel",
     "/sys": "/sys/fs/cgroup",
     "/root": "/root/.kube/config",
@@ -295,8 +304,9 @@ def test_02_allows_an_ordinary_pod(enforced: Cluster) -> None:
 
 def test_02_allows_what_is_not_in_a_directory_it_covers_whole(enforced: Cluster) -> None:
     """Paths below the directories it matches exactly, and names that only begin like a listed one."""
-    below_exact = ["/etc/localtime", "/var/log/pods", "/var/lib/app", "/var/run/app", "/run/app"]
-    assert_allowed(apply_host_paths(enforced, [*below_exact, "/var/lib/etcd-backup", "/run/containerd-app", "/homepage", "/etcetera"]))
+    below_exact = ["/etc/localtime", "/var/log/pods", "/var/lib/app", "/var/run/app", "/run/app", "/run/k3s/app"]
+    begin_alike = ["/var/lib/etcd-backup", "/run/containerd-app", "/run/crio-app", "/homepage", "/etcetera"]
+    assert_allowed(apply_host_paths(enforced, below_exact + begin_alike))
 
 
 @pytest.mark.parametrize("kind", ["Deployment", "DaemonSet", "StatefulSet", "ReplicationController", "Job", "CronJob"])
@@ -507,6 +517,7 @@ def test_every_pod_of_the_documented_falco_install_is_admitted(with_vap: Cluster
 
 
 FALCO_PATHS = ["/boot", "/etc", "/proc", "/sys/kernel"]
+FALCO_WRITABLE_PATHS = ["/run/containerd", "/run/crio", "/run/k3s/containerd"]
 
 
 def falco_pod(paths: list[str], namespace: str = "falco", account: str = "falco", read_only: bool = True) -> dict:
@@ -526,15 +537,15 @@ FALCO_REFUSALS = {
     "the runtime sockets": (falco_pod(["/var/run"]), "/var/run"),
     "the directory above containerd's": (falco_pod(["/run"]), "/run"),
     "a path below containerd's": (falco_pod(["/run/containerd/containerd.sock"]), "/run/containerd/containerd.sock"),
+    "a path below CRI-O's": (falco_pod(["/run/crio/crio.sock"]), "/run/crio/crio.sock"),
+    "CRI-O's by its other name": (falco_pod(["/var/run/crio"]), "/var/run/crio"),
+    "the directory above k3s's": (falco_pod(["/run/k3s"]), "/run/k3s"),
     "Docker's socket": (falco_pod(["/run/docker.sock"]), "/run/docker.sock"),
     "a writable mount": (falco_pod(["/etc"], read_only=False), "/etc"),
     "another account in its namespace": (falco_pod(["/etc"], account="default"), "/etc"),
     "its account name in another namespace": (falco_pod(["/etc"], namespace="default"), "/etc"),
-    "containerd's directory for another account": (falco_pod(["/run/containerd"], account="default"), "/run/containerd"),
-    "containerd's directory in another namespace": (
-        falco_pod(["/run/containerd"], namespace="default"),
-        "/run/containerd",
-    ),
+    **{f"{path} for another account": (falco_pod([path], account="default"), path) for path in FALCO_WRITABLE_PATHS},
+    **{f"{path} in another namespace": (falco_pod([path], namespace="default"), path) for path in FALCO_WRITABLE_PATHS},
 }
 
 
@@ -551,8 +562,8 @@ def test_02_lets_falco_read_four_host_paths(falco_accounts: Cluster) -> None:
     assert_allowed(falco_accounts.kubectl("apply", DRY_RUN, "-f", "-", objects=[falco_pod(FALCO_PATHS)]))
 
 
-def test_02_lets_falco_mount_containerds_directory_writable(falco_accounts: Cluster) -> None:
-    writable = falco_pod(["/run/containerd"], read_only=False)
+def test_02_lets_falco_mount_the_runtimes_directories_writable(falco_accounts: Cluster) -> None:
+    writable = falco_pod(FALCO_WRITABLE_PATHS, read_only=False)
     assert_allowed(falco_accounts.kubectl("apply", DRY_RUN, "-f", "-", objects=[writable]))
 
 

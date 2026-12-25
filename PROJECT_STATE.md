@@ -487,3 +487,6 @@ mails on every Monday's run.
 - 2026-12-25 the kit's `install-layer-3.sh` says to push on a branch and open a pull
   request when `main` is protected, as `START_HERE.md` does, and prints the commands;
   tests hold it to the guide and run its git commands against a refused `main` (#85)
+- 2026-12-25 the kit's Kyverno policy 02 covers CRI-O's and k3s's runtime directories
+  under `/run` and `/var/run` (#84). Falco's exemption gained `/run/crio` and
+  `/run/k3s/containerd`, writable, because its chart mounts both (`decisions.md`)

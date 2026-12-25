@@ -1418,3 +1418,35 @@ classic protection, and MISS for this repo, which has neither. The kit's own rul
 has not been applied to a repo yet. `e2e_github/test_ruleset_live.py` now scores it there.
 
 No dependency was added.
+
+## 2026-12-25 · Policy 02 covers CRI-O's and k3s's sockets (#84)
+
+This does the follow-up the #80 entry left out.
+
+**`/run/crio` and `/run/k3s/containerd` are covered whole, under `/var/run` too.** Each
+holds its runtime's socket, as `/run/containerd` does. That makes eighteen directories
+covered whole, where the #80 entry counts fourteen.
+
+**`/run/k3s` is matched exactly, under `/var/run` too.** The issue does not name it. A pod
+that mounts it reaches the socket in `containerd` below it, as one that mounts `/run` would.
+Other paths below it stay allowed.
+
+**Falco's exemption gains `/run/crio` and `/run/k3s/containerd`, writable.** The whole
+exemption is now: the `falco` service account, in the `falco` namespace, may mount `/boot`,
+`/etc`, `/proc` and `/sys/kernel` read-only, and `/run/containerd`, `/run/crio` and
+`/run/k3s/containerd` either way. It gets each directory by that one name. `/run`,
+`/run/k3s`, the names under `/var/run`, the sockets' own paths and `/run/docker.sock` are
+still refused.
+
+**What that allows is as wide as before, on more nodes.** Whoever can create pods in the
+`falco` namespace could already take over a node that runs containerd. That now holds for
+CRI-O and k3s nodes too. Before this change any pod in any namespace could do it there.
+
+**Chart 9.2.2 mounts all three on every node,** whichever runtime the node has, so an
+exemption for one alone would refuse Falco everywhere.
+
+**Other runtime sockets are still not covered.** The same chart mounts
+`/run/host-containerd`, which Bottlerocket uses, and Podman and `cri-dockerd` have sockets
+of their own. They are a follow-up.
+
+No dependency was added.

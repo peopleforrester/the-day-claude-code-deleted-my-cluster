@@ -5,7 +5,7 @@
 # well, or Falco runs with its stock rules alone.
 #
 # The security contexts keep Falco inside vap/deny-privileged.yaml and kyverno/03 with no
-# exemption. kyverno/02 exempts the falco service account in the falco namespace for the five
+# exemption. kyverno/02 exempts the falco service account in the falco namespace for the seven
 # host paths it lists that the chart mounts, so keep the release name and the namespace both `falco`.
 driver:
   kind: modern_ebpf
