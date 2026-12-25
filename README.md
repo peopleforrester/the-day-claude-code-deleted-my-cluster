@@ -103,8 +103,9 @@ for the timeline, quoted from the session transcript.
   cluster. Needs rootful Docker, so it is a command of its own.
 - [**`.github/`**](.github/): the workflow that runs `e2e_rootful/` on a
   GitHub-hosted runner.
-- [**`e2e_github/`**](e2e_github/): the kit's branch protection step and its
-  security scans against GitHub. Needs an empty repo with admin rights and pushes commits to it.
+- [**`e2e_github/`**](e2e_github/): both paths of the kit's branch protection
+  step and its security scans against GitHub. Each path needs an empty repo with admin rights
+  and pushes commits to it.
 
 ## Just saw the talk
 

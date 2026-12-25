@@ -158,11 +158,14 @@ mails on every Monday's run.
 - Rootful: `uv run pytest -q e2e_rootful`, run by the workflow below. Runs the
   kit's Falco install on a kind cluster, kernel probe on (#67). It has not yet
   been run to a pass.
-- GitHub: `KIT_EMPTY_GITHUB_REPO=owner/name uv run pytest -q -rP e2e_github`, by
-  hand on an empty repo its `gh` login administers. Runs the kit's branch
+- GitHub, Path A: `KIT_EMPTY_GITHUB_REPO=owner/name uv run pytest -q -rP
+  e2e_github/test_branch_protection_live.py`, by hand on an empty repo its `gh` login administers. Runs the kit's branch
   protection step there (#70), which passed on GitHub on 2026-12-25, and its
   security scans on a clean and a violating pull request (#79), which have not yet
   been run to a pass.
+- GitHub, Path B: `KIT_EMPTY_TERRAFORM_REPO=owner/name uv run pytest -q -rP
+  e2e_github/test_ruleset_live.py`, by hand on another empty repo, with `terraform`.
+  It has not yet been run to a pass (#78).
 - CI: `.github/workflows/falco-rootful.yml` alone (#75). It runs the rootful suite
   on a GitHub-hosted `ubuntu-24.04` runner weekly, by hand, and when what the suite
   tests changes on `staging` or `main`. The Test and E2E commands have no workflow.
@@ -467,3 +470,9 @@ mails on every Monday's run.
   `e2e_github/` now opens a clean and a violating pull request. Its first run with
   them, on a new private repo and a new public one, is asked for from #79
   (`decisions.md`)
+- 2026-12-25 the kit's Terraform ruleset requires six checks by their job names, and
+  `policy-check.yml` runs on every pull request so that `kyverno` always reports
+  (#78). The rules that locked out every merge are gone, and signed commits and the merge
+  queue are commented out. `START_HERE.md` says which repos Path B works on.
+  `e2e_github/test_ruleset_live.py` applies it to an empty repo; its first run is
+  asked for from #78 (`decisions.md`)

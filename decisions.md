@@ -1319,3 +1319,44 @@ It behaves by the repo's visibility, so it takes one private repo and one public
 It has not run in this form yet. A run cannot create a repo.
 
 No dependency was added.
+
+## 2026-12-25 · The kit's Terraform ruleset is one a pull request can satisfy (#78)
+
+**The six required checks stay, named for their jobs.** GitHub's troubleshooting page
+gives a workflow check's name as `<job name>`, and says a required check ignores the
+workflow. So two kit jobs with one name would answer for each other, and a test refuses
+that.
+
+**`policy-check.yml` loses its `paths` filter.** `kyverno` is required, and a job the
+filter leaves out never reports. Dropping the requirement was the other way, and
+a pull request that breaks a Kyverno policy could then merge. Both jobs already say
+"Nothing to check" and pass in a repo with no manifests. The cost is two short jobs
+on every pull request.
+
+**`creation` and `update` are gone.** Both allow only users on a bypass list, and the
+file has none, so `update` would have refused every merge.
+
+**`required_signatures` and `merge_queue` are commented out.** GitHub's docs say an unsigned
+commit on the head branch can block even a squash merge, and the guide never sets up
+signing. They offer a merge queue only to organizations, in a public repo or on
+Enterprise Cloud. A Terraform variable for each was rejected as more to read than a block
+to uncomment.
+
+**The ruleset names `refs/heads/main`.** It had named the default branch, while the
+workflows run for `main` alone. In a repo with another default branch the checks would
+never have reported.
+
+**The guide sets `GITHUB_OWNER`.** Without it the provider looks for the repo under the
+signed-in user, so an organization's repo is not found. It uses `gh`'s sign-in when
+`GITHUB_TOKEN` is not set.
+
+**`gitleaks` gets a `GITLEAKS_LICENSE` secret.** The pinned action exits 1 without one in
+an organization's repo. That holds for Path A as well, so the guide says so before both
+paths. It has not been tried in an organization's repo.
+
+**Path B has a live suite and an empty repo of its own.** Both paths on one repo would
+add up, and neither would be shown to work alone. It has not run yet, because a run
+cannot create a repo.
+
+**PyYAML 6.0.5 joins the `dev` group**, current on 2026-12-25. The test reads the
+workflows' triggers, and pre-commit already installed that version.

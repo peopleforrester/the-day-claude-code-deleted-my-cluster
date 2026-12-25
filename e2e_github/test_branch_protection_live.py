@@ -11,6 +11,7 @@ import subprocess
 import tempfile
 import time
 from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -47,12 +48,13 @@ class GitHubRepo:
     env: dict[str, str]
     protected: subprocess.CompletedProcess[str] | None = None
 
-    def run(self, command: str) -> subprocess.CompletedProcess[str]:
+    def run(self, command: str, answer: str = "") -> subprocess.CompletedProcess[str]:
+        """The command in the clone, with `answer` on its standard input."""
         return subprocess.run(
             ["bash", "-c", command.replace(CLONE_DIR, str(REPO_ROOT))],
             cwd=self.clone,
             env=self.env,
-            stdin=subprocess.DEVNULL,
+            input=answer,
             capture_output=True,
             text=True,
             timeout=180,
@@ -73,12 +75,12 @@ class GitHubRepo:
             assert result.returncode != 0 and command.refusal in result.stderr, result.stderr
 
 
-def named_repo() -> tuple[str, bool]:
-    """The repo to work on, and whether it is private. It must hold nothing, so the suite cannot overwrite anything."""
-    slug = os.environ.get(VARIABLE)
+def named_repo(variable: str, *tools: str) -> tuple[str, bool]:
+    """The repo the variable names, and whether it is private. It must hold nothing, so the suite cannot overwrite anything."""
+    slug = os.environ.get(variable)
     if not slug:
-        pytest.fail(f"set {VARIABLE}=owner/name to an empty GitHub repo you administer. The suite pushes to it.")
-    missing = [tool for tool in ("bash", "gh", "git", "jq") if shutil.which(tool) is None]
+        pytest.fail(f"set {variable}=owner/name to an empty GitHub repo you administer. The suite pushes to it.")
+    missing = [tool for tool in ("bash", "gh", "git", "jq", *tools) if shutil.which(tool) is None]
     if missing:
         pytest.fail(f"not on PATH: {', '.join(missing)}.")
     view = subprocess.run(
@@ -93,10 +95,9 @@ def named_repo() -> tuple[str, bool]:
     return slug, state["isPrivate"]
 
 
-@pytest.fixture(scope="module")
-def repo() -> Iterator[GitHubRepo]:
-    """The named repo after the guide's Layer 1 section, its push and Path A."""
-    slug, private = named_repo()
+@contextmanager
+def pushed_repo(slug: str, private: bool) -> Iterator[GitHubRepo]:
+    """The repo after the guide's Layer 1 section and its push, ready for either path."""
     scratch = REPO_ROOT / "tmp"
     scratch.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="kit-github-", dir=scratch) as workdir:
@@ -116,6 +117,14 @@ def repo() -> Iterator[GitHubRepo]:
         assert made.ok("git branch --show-current").strip() == "main", "the guide protects main"
         made.follow(LAYER_1_HEADING)
         made.ok(push_step())
+        yield made
+
+
+@pytest.fixture(scope="module")
+def repo() -> Iterator[GitHubRepo]:
+    """The named repo after the guide's Layer 1 section, its push and Path A."""
+    slug, private = named_repo(VARIABLE)
+    with pushed_repo(slug, private) as made:
         made.protected = made.run(path_a())
         yield made
 
@@ -179,12 +188,16 @@ def ended(steps: dict[str, str], prefix: str) -> str:
     return found[0]
 
 
-@pytest.fixture(scope="module")
-def clean_pull(repo: GitHubRepo) -> str:
+def open_layer_3_pull(repo: GitHubRepo) -> str:
     """The guide's Layer 3 section on a branch, as a pull request. The repo then holds only the kit."""
     repo.ok(f"git switch --quiet -c {BRANCH}")
     repo.follow(LAYER_3_HEADING)
     return open_pull(repo, BRANCH, "security: add Layer 3 Claude Code hooks")
+
+
+@pytest.fixture(scope="module")
+def clean_pull(repo: GitHubRepo) -> str:
+    return open_layer_3_pull(repo)
 
 
 @pytest.fixture(scope="module")

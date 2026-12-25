@@ -150,19 +150,26 @@ runs it on a GitHub-hosted runner every Monday, by hand, and on a push to
 the workflow (#75). It is this repo's only workflow, and nothing else runs the
 suite. It has not yet been run to a pass (`decisions.md`, #67, #75).
 
-`e2e_github/` is a fourth suite:
-`KIT_EMPTY_GITHUB_REPO=owner/name uv run pytest -q -rP e2e_github`. It follows
+`e2e_github/` holds two more suites, one for each path of `START_HERE.md`'s
+branch protection step. Each needs an empty repo of its own. Path A's is
+`KIT_EMPTY_GITHUB_REPO=owner/name uv run pytest -q -rP e2e_github/test_branch_protection_live.py`. It follows
 `START_HERE.md` through Path A on that repo, opens a pull request, and checks
 that GitHub matched the required checks to the jobs that ran, that every
 `security-scan` job passes on the kit's own files, and that `evaluate.sh` passes
 branch protection. A second pull request adds a privileged pod, which `checkov`
 must fail. Results must reach code scanning on a public repo, and the upload must
-be skipped on a private one, so give it a private repo without Code Security. It pushes and changes settings, so it
-refuses a repo that has any commit, and nothing runs it on a schedule. It needs
+be skipped on a private one, so give it a private repo without Code Security. Path B's is
+`KIT_EMPTY_TERRAFORM_REPO=owner/name uv run pytest -q -rP e2e_github/test_ruleset_live.py`.
+It runs `terraform apply` on the kit's ruleset, opens a pull request, and checks that
+GitHub matched all six required checks to the jobs that ran and that each passed. It
+needs `terraform` too, and has not yet been run to a pass (`decisions.md`, #78).
+Both push and change settings, so each
+refuses a repo that has any commit, and nothing runs them on a schedule. They need
 `gh` signed in as the repo's admin and git over SSH, which a dispatched run does
-not have. Run it on a new private repo and a new public one after changing Path A
-or the kit's `security-scan.yml`. It leaves each repo behind for its owner to
-delete. The pull request checks have not yet been run to a pass (`decisions.md`, #79).
+not have. Run Path A's on a new private repo and a new public one after changing Path A
+or the kit's `security-scan.yml`, and Path B's on a new repo after changing the
+ruleset or a workflow it requires. They leave each repo behind for its owner to
+delete. Path A's pull request checks have not yet been run to a pass (`decisions.md`, #79).
 
 ## Where things live
 

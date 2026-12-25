@@ -8,7 +8,8 @@ Two halves:
 - **Client-side (fast, advisory).** Runs on the developer's machine. Keeps
   feedback under 10 seconds. `--no-verify` can bypass it, that's fine.
 - **Server-side (authoritative).** Runs on GitHub's runners. Required status
-  checks, branch protection, merge queue. `--no-verify` is irrelevant here.
+  checks, branch protection, and a merge queue where GitHub offers one.
+  `--no-verify` is irrelevant here.
 
 Client-side is the coffee sip. Server-side is the bouncer at the door.
 

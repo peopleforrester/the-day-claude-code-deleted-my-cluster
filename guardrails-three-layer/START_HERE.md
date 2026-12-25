@@ -87,6 +87,11 @@ protect `main`, because protection refuses a direct push.
 git push
 ```
 
+Both paths ask for one approving review, and GitHub does not count the author's.
+Merging takes a second person with write access. In an organization's repo the
+`gitleaks` check also needs a license key from <https://gitleaks.io>. Save it as
+the Actions secret `GITLEAKS_LICENSE`.
+
 Then pick **one** path.
 
 **Path A, gh CLI (no IaC):**
@@ -120,12 +125,22 @@ with `gh variable set CODE_SCANNING --body true`. A public repo needs no setting
 
 **Path B, Terraform:**
 
+This applies a GitHub ruleset. GitHub offers rulesets on any public repo, and on a
+private repo with a Pro, Team or Enterprise Cloud plan. Terraform uses the account
+`gh` is signed in to, or `GITHUB_TOKEN` if you have set it.
+
 ```bash
 mkdir -p ./terraform
 cp /tmp/three-layers/guardrails-three-layer/layer-1-git-ci/terraform/branch-protection.tf ./terraform/
-# edit the repository name at the top, then:
+# edit the repository name in that file, without the owner, then:
+export GITHUB_OWNER="$(gh repo view --json owner -q .owner.login)"
 (cd terraform && terraform init && terraform apply)
 ```
+
+The ruleset requires `checkov`, `trivy-fs`, `gitleaks`, `kube-linter`, `kyverno`
+and `title`, which run on every pull request into `main`. Its merge queue is
+commented out, because GitHub offers one only to organizations: in a public repo,
+or in a private one on Enterprise Cloud.
 
 Open a PR and watch the checks run. `--no-verify` can no longer ship.
 

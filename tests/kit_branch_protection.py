@@ -1,5 +1,5 @@
-# ABOUTME: Reads START_HERE.md's branch protection section: the push before it, Path A's command and the JSON it sends.
-# ABOUTME: Shared by tests/ and e2e_github/, so both hold the kit to the words a reader follows (#70).
+# ABOUTME: Reads START_HERE.md's branch protection section: the push before it, Path A's command and its JSON, Path B's commands and ruleset.
+# ABOUTME: Shared by tests/ and e2e_github/, so both hold the kit to the words a reader follows (#70, #78).
 
 from __future__ import annotations
 
@@ -10,10 +10,16 @@ from typing import Any
 from tests.test_kit_clone_paths import KIT
 
 START_HERE = KIT / "START_HERE.md"
-SECURITY_SCAN = KIT / "layer-1-git-ci" / ".github" / "workflows" / "security-scan.yml"
+WORKFLOWS = KIT / "layer-1-git-ci" / ".github" / "workflows"
+SECURITY_SCAN = WORKFLOWS / "security-scan.yml"
+RULESET = KIT / "layer-1-git-ci" / "terraform" / "branch-protection.tf"
 
 SECTION = "Minute 20–25: Layer 1 server-side"
 PATH_A = "**Path A, gh CLI (no IaC):**"
+PATH_B = "**Path B, Terraform:**"
+# The one step of Path B that is an edit, written as a comment between commands.
+EDIT_STEP = "# edit the repository name in that file, without the owner, then:\n"
+REPOSITORY = re.compile(r'^(  repository +=) "[^"]*"$', flags=re.MULTILINE)
 
 # gh reads `key[subkey]` and `key[]` as nesting. Anything else in a key, a dot
 # included, is part of one flat name.
@@ -44,6 +50,49 @@ def path_a() -> str:
     parts = _section().split(PATH_A)
     assert len(parts) == 2, f"START_HERE.md has {len(parts) - 1} headings {PATH_A!r}"
     return _first_block(parts[1])
+
+
+def path_b() -> tuple[str, str]:
+    """Path B's commands before the edit it asks for, and those after it."""
+    parts = _section().split(PATH_B)
+    assert len(parts) == 2, f"START_HERE.md has {len(parts) - 1} headings {PATH_B!r}"
+    steps = _first_block(parts[1]).split(EDIT_STEP)
+    assert len(steps) == 2, f"Path B says {EDIT_STEP!r} {len(steps) - 1} times"
+    return steps[0], steps[1]
+
+
+def name_repository(ruleset: str, name: str) -> str:
+    """The Terraform file after the edit Path B asks for, and no other."""
+    edited, count = REPOSITORY.subn(rf'\1 "{name}"', ruleset)
+    assert count == 1, f"{count} repository lines in {RULESET.name}"
+    return edited
+
+
+def _live_hcl() -> str:
+    """The Terraform file without its comments."""
+    return re.sub(r"^\s*#.*\n", "", RULESET.read_text(encoding="utf-8"), flags=re.MULTILINE)
+
+
+def ruleset_checks() -> list[tuple[str, int]]:
+    """Each check the ruleset requires, with the id of the GitHub App that must report it."""
+    blocks = re.findall(r"required_check \{(.*?)\}", _live_hcl(), flags=re.DOTALL)
+    found = [
+        re.fullmatch(r'\s*context\s+= "([^"]+)"\s+integration_id = (\d+)\s*', block) for block in blocks
+    ]
+    assert found and all(found), f"a required_check is not a context and an integration_id: {blocks}"
+    return [(match[1], int(match[2])) for match in found if match]
+
+
+def ruleset_rules() -> set[str]:
+    """The name of every setting and block directly inside the ruleset's rules."""
+    inside = _live_hcl().split("\n  rules {\n")[1].split("\n  }\n")[0]
+    return set(re.findall(r"^    (\w+)(?: +=| \{)", inside, flags=re.MULTILINE))
+
+
+def ruleset_refs() -> list[str]:
+    match = re.search(r"include = \[(.*?)\]", _live_hcl())
+    assert match, "the ruleset includes no refs"
+    return re.findall(r'"([^"]+)"', match[1])
 
 
 def _set(body: dict[str, Any], key: str, value: Any) -> None:

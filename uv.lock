@@ -227,6 +227,7 @@ source = { virtual = "." }
 dev = [
     { name = "pre-commit" },
     { name = "pytest" },
+    { name = "pyyaml" },
 ]
 e2e = [
     { name = "yt-dlp" },
@@ -238,6 +239,7 @@ e2e = [
 dev = [
     { name = "pre-commit", specifier = "==4.7.0" },
     { name = "pytest", specifier = ">=8.0" },
+    { name = "pyyaml", specifier = "==6.0.5" },
 ]
 e2e = [{ name = "yt-dlp", specifier = "==2026.10.26" }]
 

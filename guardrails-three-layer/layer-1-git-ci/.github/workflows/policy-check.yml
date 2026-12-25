@@ -2,14 +2,10 @@
 # yamllint disable rule:line-length
 name: policy-check
 on:
+  # No paths filter: branch protection can require these jobs, and a required
+  # check that never runs blocks the pull request.
   pull_request:
     branches: [main]
-    paths:
-      - "k8s/**"
-      - "manifests/**"
-      - "charts/**"
-      - "policy/**"
-      - "kyverno/**"
   merge_group:
 permissions:
   contents: read
