@@ -101,8 +101,8 @@ for the timeline, quoted from the session transcript.
   recordings and the video check, run against YouTube.
 - [**`e2e_rootful/`**](e2e_rootful/): the kit's Falco install, run on a kind
   cluster. Needs rootful Docker, so it is a command of its own.
-- [**`.github/`**](.github/): the workflow that runs `e2e_rootful/` on a
-  GitHub-hosted runner.
+- [**`.github/`**](.github/): the workflows that run `e2e_rootful/` and the
+  kit's `checkov` job on GitHub-hosted runners.
 - [**`e2e_github/`**](e2e_github/): both paths of the kit's branch protection
   step and its security scans against GitHub. Each path needs an empty repo with admin rights
   and pushes commits to it.

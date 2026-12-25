@@ -147,7 +147,7 @@ eBPF probe needs rootful Docker, and the dispatcher's hosts run rootless podman,
 so the E2E command leaves this suite out. `.github/workflows/falco-rootful.yml`
 runs it on a GitHub-hosted runner every Monday, by hand, and on a push to
 `staging` or `main` that changes the kit's Layer 2, `e2e/kit_*.py`, the suite or
-the workflow (#75). It is this repo's only workflow, and nothing else runs the
+the workflow (#75). Nothing else runs the
 suite. It has not yet been run to a pass (`decisions.md`, #67, #75).
 
 `e2e_github/` holds two more suites, one for each path of `START_HERE.md`'s
@@ -166,10 +166,17 @@ needs `terraform` too, and has not yet been run to a pass (`decisions.md`, #78).
 Both push and change settings, so each
 refuses a repo that has any commit, and nothing runs them on a schedule. They need
 `gh` signed in as the repo's admin and git over SSH, which a dispatched run does
-not have. Run Path A's on a new private repo and a new public one after changing Path A
+not have. Run Path A's on a new private repo after changing Path A
 or the kit's `security-scan.yml`, and Path B's on a new repo after changing the
 ruleset or a workflow it requires. They leave each repo behind for its owner to
-delete. Path A's pull request checks have not yet been run to a pass (`decisions.md`, #79).
+delete. Path A's passed on a private repo on 2026-12-25 and has not been given a
+public one, which only Michael may create.
+
+`.github/workflows/kit-code-scanning.yml` covers what a private repo cannot: that the
+kit's `checkov` job uploads its results where GitHub takes them. It runs that job in
+this public repo, on the kit's Layer 1 files alone, by hand and on a push to `staging`
+or `main` that changes them. Change the job in the kit's `security-scan.yml` and here
+together; a test compares the two (`decisions.md`, #79).
 
 ## Where things live
 

@@ -1360,3 +1360,35 @@ cannot create a repo.
 
 **PyYAML 6.0.5 joins the `dev` group**, current on 2026-12-25. The test reads the
 workflows' triggers, and pre-commit already installed that version.
+
+## 2026-12-25 · This repo runs the kit's checkov job to test its upload (#79)
+
+This replaces "it takes one private repo and one public one" in the first #79 entry,
+and "It has not run in this form yet".
+
+**The private case passed on GitHub.** `e2e_github/test_branch_protection_live.py` ran
+at `171bebe` on the new private repo `peopleforrester/guardrails-kit-throwaway-79-private`,
+6 of 6. All five scan jobs passed on the kit's own files, with the uploads skipped.
+`checkov` failed the pull request that added a privileged pod, and its log names
+`CKV_K8S_16`.
+
+**The public case runs here.** Creating a public repo is Michael's act, and one was
+refused. This repo is already public, so `.github/workflows/kit-code-scanning.yml` runs
+the kit's `checkov` job in it and uploads the results to its code scanning.
+
+**It scans the kit's Layer 1 alone.** The job is the kit's, except for a sparse checkout
+of `guardrails-three-layer/layer-1-git-ci`. The recovered manifests under `incident/`
+are evidence and would fail the scan. checkov 3.4.0, the image the job uses, passed
+176 checks on those files and failed none.
+
+**The job is a copy.** GitHub runs workflows only from the root `.github/workflows/`,
+and a test compares the copy with the kit's job. Turning the kit's file into a reusable
+workflow was rejected, because readers copy it.
+
+**`trivy-fs` is not copied.** It uploads through the same action, with the same
+permissions and condition, and #79 asks for checkov's results. The suite still
+checks both when it is given a public repo.
+
+**The workflow has not run yet.** Its first run follows the push to `staging`.
+
+No dependency was added.

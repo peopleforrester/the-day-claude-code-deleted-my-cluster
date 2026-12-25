@@ -54,6 +54,7 @@ pytest
 | `test_kit_layer2_e2e_guard.py` | `e2e/test_kit_layer2_live.py` and the `test_kit_falco_live.py` in `e2e/` and in `e2e_rootful/`, each run in a child pytest with its tools stubbed, fail and name what is missing when `docker`, `kind`, `kubectl` or `helm` is off `PATH` or docker does not answer; when its setup fails it deletes the cluster it named, and no command sees any kubeconfig but its own (#66), nor Helm any repository list or cache but its own (#67); the rootful suite also fails on rootless docker before it makes a cluster (#67) |
 | `test_kit_falco_failure_report.py` | When a check on Falco fails in a live suite, the failure carries the release's pods and Falco's log, and a check that passes asks `kubectl` for nothing (#75) |
 | `test_rootful_workflow.py` | `.github/workflows/falco-rootful.yml` runs `uv run pytest -q e2e_rootful` on `ubuntu-24.04`, weekly, by hand and on the paths the suite tests; it pins kind, kubectl and helm by version and SHA-256, and its install step, run with a stubbed `curl`, fails when a download is another file (#75) |
+| `test_kit_code_scanning_workflow.py` | `.github/workflows/kit-code-scanning.yml` holds the `checkov` job of the kit's `security-scan.yml`, equal to it in every key except a sparse checkout of the kit's Layer 1, and runs by hand and when Layer 1 changes (#79) |
 | `test_e2e_declaration.py` | AGENTS.md declares the E2E command exactly once, its suite in `e2e/` sits outside the Test command's `testpaths`, and the `e2e` group pins `yt-dlp` |
 | `test_e2e_template.py` | Each `workflows/` template's pytest step, run under GitHub's default `bash -e` against a stubbed `uv`, fails when the suite exits 1, 2, 4 or 5 (no tests collected) and passes on 0; no step carries `\|\|`, `set +e`, `exit 0` or `continue-on-error`, and `e2e.yml`'s pytest command has no fallback (#42) |
 
@@ -111,7 +112,9 @@ repo it is given and protects its `main`, so no declared command runs it. It
 fails when the variable is unset, the repo has a commit, or `gh` is not its admin.
 
 Its branch protection checks passed on GitHub on 2026-12-25, on a private repo
-(`decisions.md`, #70). Its scan checks have not yet been run to a pass (#79).
+(`decisions.md`, #70), and its scan checks on another private repo the same day (#79).
+It has not been run on a public one. `.github/workflows/kit-code-scanning.yml` runs the
+kit's `checkov` job and its upload in this repo, which is public.
 
 It runs `START_HERE.md`'s Layer 1 section, its push and Path A as written, and checks
 that Path A exits 0, that `main` then requires the checks the guide names, and that
