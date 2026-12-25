@@ -28,9 +28,17 @@ jobs:
           sudo install -m 0755 conftest /usr/local/bin/conftest
       - name: run
         run: |
-          if [[ -d policy ]]; then
-              conftest test --policy policy/ k8s/ manifests/ 2>/dev/null || true
+          set -euo pipefail
+          # conftest exits 1 on a path that does not exist, so name only those that do.
+          targets=()
+          for dir in k8s manifests; do
+              if [[ -d "$dir" ]]; then targets+=("$dir/"); fi
+          done
+          if [[ ! -d policy ]] || (( ${#targets[@]} == 0 )); then
+              echo "Nothing to check: no policy/, or neither k8s/ nor manifests/ exists."
+              exit 0
           fi
+          conftest test --policy policy/ "${targets[@]}"
 
   kyverno:
     name: kyverno

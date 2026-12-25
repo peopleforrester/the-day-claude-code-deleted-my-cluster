@@ -151,7 +151,8 @@ mails on every Monday's run.
   video check against live YouTube, and each delivery tag's report on its
   conference-knowledge issue, the extractor against llm-coding-workflow, and
   `sk-tmp-check` from scripts-knowledge over the repo, and the kit's Kyverno
-  policies and Falco install on a kind cluster it creates; needs the network, `docker`, `kind`,
+  policies and Falco install on a kind cluster it creates, and the kit's conftest
+  job on its pinned release; needs the network, `curl`, `docker`, `kind`,
   `kubectl`, `helm`, the pinned `yt-dlp`, and `gh` with read access to conference-knowledge,
   llm-coding-workflow and scripts-knowledge.
 - Rootful: `uv run pytest -q e2e_rootful`, by hand on a host with rootful Docker.
@@ -420,3 +421,8 @@ mails on every Monday's run.
 - 2026-12-25 the kit's Layer 1 pre-commit hook refuses `etcd --force-new-cluster`
   (#71), which its pattern had missed, and `START_HERE.md` closes by naming
   Layers 1 and 3, the two a test shows refusing that command (`decisions.md`)
+- 2026-12-25 the conftest step in the kit's `policy-check.yml` fails when conftest
+  does and prints what it said (#73). It passes only the directories that exist,
+  and says "Nothing to check" when there is no `policy/`, or neither `k8s/` nor
+  `manifests/`. `e2e/test_kit_conftest_live.py` runs the job on its pinned
+  release (`decisions.md`)

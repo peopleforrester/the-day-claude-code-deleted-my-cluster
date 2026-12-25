@@ -1064,3 +1064,22 @@ its admission policies never see a command run on a node.
 guide's own Layer 3 commit until they did.
 
 No dependency was added.
+
+## 2026-12-25 · The kit's conftest step fails when conftest fails (#73)
+
+**The step names only the directories that exist.** conftest exits 1 on a path
+that is missing, so `k8s/ manifests/` failed in any repo with one of the two, and
+`2>/dev/null || true` hid that along with every violation and Rego error. Both
+are gone. A repo with no `policy/`, or with neither directory, still passes, and
+the step says there was nothing to check, in the words the Kyverno job uses.
+
+**A directory with no file conftest can read fails.** So does a `policy/` with no
+Rego in it. conftest exits 1 on both, and the step adds no exception, since each
+means the check did not run.
+
+**The pin stays at 0.56.0.** The kit's Rego is in v0 syntax. That release reads it,
+and 0.71.1 refuses it with a parse error on every rule. Moving the pin means
+rewriting the policy, which is a follow-up. So is a policy in a package other than
+`main`: conftest runs none of its rules and exits 0.
+
+No dependency was added.

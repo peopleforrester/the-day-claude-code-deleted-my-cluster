@@ -127,10 +127,12 @@ finding; and the kit's five Kyverno files, applied to a kind cluster the suite
 creates and deletes with a kubeconfig of its own, are accepted by Kyverno
 1.20.0, refuse their bad cases once set to `Deny`, admit every pod of the
 documented Falco install, and load in the CLI release `policy-check.yml` pins;
+and that workflow's conftest job, on the release it pins, passes a clean manifest
+and fails on a violation or a Rego error in the kit's policy;
 and the Falco release the kit installs validates the kit's rules file and loads
 the nine rules the kit's README calls live; and that install, with Falco's
 kernel probe turned off, loads those rules on a kind cluster and has its pods
-come back Ready beside the enforced policies. It needs the network, `git`,
+come back Ready beside the enforced policies. It needs the network, `git`, `curl`,
 `docker`, `kind`, `kubectl`, `helm`, the `e2e` dependency group's pinned `yt-dlp`, and `gh` with
 read access to `peopleforrester/conference-knowledge`,
 `peopleforrester/llm-coding-workflow` and `peopleforrester/scripts-knowledge`,

@@ -95,11 +95,79 @@ def test_trivy_action_is_the_advisory_safe_release() -> None:
     assert refs == ["aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1"]
 
 
+def _policy_check_step(name: str) -> str:
+    """The script of the one policy-check.yml step with this name."""
+    text = (TEMPLATE_DIR / "policy-check.yml").read_text(encoding="utf-8")
+    steps = re.findall(rf"^      - name: {name}\n        run: \|\n((?:          .*\n|\n)+)", text, re.MULTILINE)
+    assert len(steps) == 1, f"policy-check.yml has {len(steps)} steps named {name!r}"
+    return textwrap.dedent(steps[0])
+
+
+def _run_conftest_step(
+    tmp_path: Path, stub_body: str, dirs: tuple[str, ...] = ("policy", "k8s", "manifests")
+) -> tuple[int, str]:
+    """policy-check.yml's conftest step, in a reader's repo holding dirs, with a stubbed CLI."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    for name in dirs:
+        (repo / name).mkdir()
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    stub = bin_dir / "conftest"
+    stub.write_text(f"#!/bin/sh\necho \"called: $*\"\n{stub_body}\n", encoding="utf-8")
+    stub.chmod(0o755)
+    result = subprocess.run(
+        ["bash", "-e", "-c", _policy_check_step("run")],
+        cwd=repo,
+        env={**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"},
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        check=False,
+    )
+    return result.returncode, result.stdout
+
+
+@pytest.mark.parametrize(
+    ("dirs", "targets"),
+    [
+        (("policy", "k8s", "manifests"), "k8s/ manifests/"),
+        (("policy", "k8s"), "k8s/"),
+        (("policy", "manifests"), "manifests/"),
+    ],
+    ids=["both", "k8s-only", "manifests-only"],
+)
+def test_conftest_step_checks_the_directories_that_exist(tmp_path: Path, dirs: tuple[str, ...], targets: str) -> None:
+    """conftest exits 1 on a path that does not exist, so a repo with one of the two names only that one."""
+    code, output = _run_conftest_step(tmp_path, "echo '6 tests, 6 passed'", dirs)
+    assert code == 0, output
+    assert output.splitlines() == [f"called: test --policy policy/ {targets}", "6 tests, 6 passed"]
+
+
+@pytest.mark.parametrize(
+    ("stub_body", "printed"),
+    [
+        ("echo 'FAIL - k8s/pod.yaml - main - hostPID: true is forbidden.'; exit 1", "hostPID: true is forbidden."),
+        ("echo 'Error: running test: load: rego_parse_error' >&2; exit 1", "rego_parse_error"),
+    ],
+    ids=["violation", "rego-error"],
+)
+def test_conftest_step_fails_and_prints_when_conftest_fails(tmp_path: Path, stub_body: str, printed: str) -> None:
+    """conftest reports a violation on stdout and an error of its own on stderr."""
+    code, output = _run_conftest_step(tmp_path, stub_body)
+    assert code != 0, output
+    assert printed in output
+
+
+@pytest.mark.parametrize("dirs", [("policy",), ("k8s", "manifests"), ()], ids=["no-manifests", "no-policy", "neither"])
+def test_conftest_step_says_so_when_there_is_nothing_to_check(tmp_path: Path, dirs: tuple[str, ...]) -> None:
+    code, output = _run_conftest_step(tmp_path, "exit 1", dirs)
+    assert code == 0, output
+    assert "Nothing to check" in output and "called:" not in output
+
+
 def _run_kyverno_apply(tmp_path: Path, stdout: str, exit_code: int, *, with_manifests: bool = True) -> tuple[int, str]:
     """policy-check.yml's kyverno apply step, in a reader's repo with two policies and a stubbed CLI."""
-    text = (TEMPLATE_DIR / "policy-check.yml").read_text(encoding="utf-8")
-    step = re.search(r"^      - name: apply\n        run: \|\n((?:          .*\n|\n)+)", text, re.MULTILINE)
-    assert step, "policy-check.yml has no apply step"
     (tmp_path / "kyverno" / "tests").mkdir(parents=True)
     for name in ("a.yaml", "b.yaml", "tests/kyverno-test.yaml"):
         kind = "Test" if name.startswith("tests/") else "ValidatingPolicy"
@@ -112,7 +180,7 @@ def _run_kyverno_apply(tmp_path: Path, stdout: str, exit_code: int, *, with_mani
     stub.write_text(f"#!/bin/sh\necho \"called: $*\"\necho '{stdout}'\nexit {exit_code}\n", encoding="utf-8")
     stub.chmod(0o755)
     result = subprocess.run(
-        ["bash", "-e", "-c", textwrap.dedent(step.group(1))],
+        ["bash", "-e", "-c", _policy_check_step("apply")],
         cwd=tmp_path,
         env={**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"},
         capture_output=True,
