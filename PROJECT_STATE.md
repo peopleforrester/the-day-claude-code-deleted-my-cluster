@@ -484,3 +484,6 @@ mails on every Monday's run.
   Path B uses, as well as Path A's classic protection (#82, `decisions.md`)
 - 2026-12-25 the kit's `install-layer-1.sh` prints the commit and push before branch
   protection, the order `START_HERE.md` gives, and a test holds the two together (#83)
+- 2026-12-25 the kit's `install-layer-3.sh` says to push on a branch and open a pull
+  request when `main` is protected, as `START_HERE.md` does, and prints the commands;
+  tests hold it to the guide and run its git commands against a refused `main` (#85)

@@ -51,9 +51,17 @@ Verify:
 
      Each should be denied at PreToolUse with a clear reason.
 
-  3) Commit so the whole team inherits the hooks:
+  3) Commit so the whole team inherits the hooks. If branch protection is on,
+     push this commit on a branch and open a pull request, because main refuses
+     a direct push. Start the branch before you commit:
+       git switch -c layer-3-hooks
+
+     Commit and push. With protection off, you can do this on main:
        git add .claude CLAUDE.md
        git commit -m "security: add Layer 3 Claude Code hooks"
-       git push
+       git push -u origin HEAD
+
+     From a branch, open the pull request on GitHub, or run:
+       gh pr create --fill
 
 EOF

@@ -47,6 +47,14 @@ ROLLOUT_STEP = re.compile(
     flags=re.MULTILINE | re.VERBOSE,
 )
 
+# What a reader whose main is protected does with the Layer 3 commit, in START_HERE.md and in install-layer-3.sh.
+LAYER_3_PUSH = re.compile(r"If (?:the )?branch protection (?:above )?is on, (push this commit on a branch[^,.]*)[,.]")
+
+# A bare repo's update hook that refuses what GitHub's branch protection refuses: a direct push to main.
+PROTECT_MAIN = """#!/bin/sh
+[ "$1" != refs/heads/main ] || { echo "main is protected" >&2; exit 1; }
+"""
+
 
 @dataclass(frozen=True)
 class Command:
@@ -299,6 +307,41 @@ def test_install_layer_1_prints_the_steps_in_the_order_start_here_gives(tmp_path
 
     printed = Shell(tmp_path, pre_commit=False).ok(f"'{BIN / 'install-layer-1.sh'}'")
     assert rollout_order(printed) == rollout_order(guide), printed
+
+
+def test_install_layer_3_says_what_start_here_says_to_do_when_main_is_protected(tmp_path: Path) -> None:
+    text = START_HERE.read_text(encoding="utf-8")
+    section = text[text.index(f"## {LAYER_3_HEADING}") : text.index("## Later this week")]
+    guide = LAYER_3_PUSH.findall(" ".join(section.split()))
+    assert guide == ["push this commit on a branch and open a pull request"]
+
+    printed = Shell(tmp_path, pre_commit=False).ok(f"'{BIN / 'install-layer-3.sh'}'")
+    assert LAYER_3_PUSH.findall(" ".join(printed.split())) == guide, printed
+
+
+def test_the_push_install_layer_3_prints_works_once_main_is_protected(tmp_path: Path) -> None:
+    shell = Shell(tmp_path, pre_commit=False)
+    remote = tmp_path / "remote.git"
+    shell.ok(f"git init --bare '{remote}' && git remote add origin '{remote}'")
+    shell.ok("git commit --allow-empty -m 'chore: start' && git branch -M main && git push -u origin main")
+    hook = remote / "hooks" / "update"
+    hook.write_text(PROTECT_MAIN)
+    hook.chmod(0o755)
+
+    printed = shell.ok(f"'{BIN / 'install-layer-3.sh'}'")
+    steps = [c for c in commands(printed.split(") Commit ")[1]) if c.text.startswith(("git ", "gh "))]
+    assert steps[-1].text.startswith("gh pr create"), printed
+    shell.follow(steps[:-1])
+
+    branch = shell.ok("git branch --show-current").strip()
+    assert branch != "main"
+    pushed = shell.ok(f"git diff --name-only origin/main origin/{branch}").splitlines()
+    assert {"CLAUDE.md", ".claude/settings.json"} <= set(pushed), pushed
+
+    # The same commit pushed to main is refused, so the branch is what makes the push work.
+    direct = shell.run("git push origin HEAD:main")
+    assert direct.returncode != 0
+    assert "main is protected" in direct.stderr
 
 
 @with_and_without_pre_commit
