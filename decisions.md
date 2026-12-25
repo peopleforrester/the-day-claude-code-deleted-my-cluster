@@ -1360,3 +1360,38 @@ cannot create a repo.
 
 **PyYAML 6.0.5 joins the `dev` group**, current on 2026-12-25. The test reads the
 workflows' triggers, and pre-commit already installed that version.
+
+## 2026-12-25 · Policy 02 covers `/run`, and lets Falco have containerd's directory (#80)
+
+`/var/run` is a link to `/run` on current Linux, so a pod could reach through `/run`
+what the policy refused through `/var/run`.
+
+**`/run` and `/run/docker.sock` join the paths matched exactly.** Ordinary pods mount
+other paths below `/run`, as they do below `/var/run`.
+
+**`/run/containerd` and `/var/run/containerd` are covered whole.** The policy had
+listed containerd's socket and let its directory through, which holds the same
+socket. The directory also holds a second socket and the files of running
+containers. This makes fourteen directories covered whole, where the #74 entry
+lists twelve.
+
+**Falco's exemption gains `/run/containerd`, and that mount may be writable.** The
+whole exemption is now: the `falco` service account, in the `falco` namespace, may
+mount `/boot`, `/etc`, `/proc` and `/sys/kernel` read-only, and `/run/containerd`
+either way. It gets the directory by that one name. `/run`, `/var/run/containerd`,
+the socket's own path and `/run/docker.sock` are still refused.
+
+**What that allows is wide.** A process that can use containerd's socket as root
+controls every container on the node. So whoever can create pods in the `falco`
+namespace can take over a node, and the Layer 2 README says to give no agent access
+to it. Before this change any pod in any namespace could mount the directory.
+
+**Asking for a read-only mount was rejected.** Chart 9.2.2 writes the mount itself and
+has no setting for it. It would also protect little: on Linux a process can connect to
+a socket over a read-only mount, checked here on 6.12. Turning off the chart's
+containerd and CRI engines was rejected too, because Falco would lose container names.
+
+**CRI-O's and k3s's sockets are left out.** The policy never listed them under either
+name, so they are a follow-up. Falco's chart mounts both directories.
+
+No dependency was added.

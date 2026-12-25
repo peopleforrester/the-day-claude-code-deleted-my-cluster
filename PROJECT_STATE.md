@@ -476,3 +476,7 @@ mails on every Monday's run.
   queue are commented out. `START_HERE.md` says which repos Path B works on.
   `e2e_github/test_ruleset_live.py` applies it to an empty repo; its first run is
   asked for from #78 (`decisions.md`)
+- 2026-12-25 the kit's Kyverno policy 02 covers the Docker and containerd sockets
+  under `/run` as well as `/var/run`, and containerd's directory with everything
+  below it (#80). Falco's exemption gained `/run/containerd`, writable, because its
+  chart mounts it that way (`decisions.md`)

@@ -44,7 +44,9 @@ FORBIDDEN_PATHS = (
     "/var/lib/docker /var/lib/containerd /var/run /var/run/docker.sock "
     "/var/run/containerd/containerd.sock /proc /sys /root /home /boot"
 ).split()
-# The directories 02 covers whole, as decisions.md lists them (#74), each with a path below it.
+# /var/run is a link to /run on current Linux, so 02 covers the sockets by both names (#80).
+RUN_PATHS = "/run /run/docker.sock /run/containerd /run/containerd/containerd.sock /var/run/containerd".split()
+# The directories 02 covers whole, as decisions.md lists them (#74, #80), each with a path below it.
 FORBIDDEN_BELOW = {
     "/etc/kubernetes": "/etc/kubernetes/pki",
     "/etc/netplan": "/etc/netplan/01-netcfg.yaml",
@@ -53,6 +55,8 @@ FORBIDDEN_BELOW = {
     "/var/lib/kubelet": "/var/lib/kubelet/pki",
     "/var/lib/docker": "/var/lib/docker/overlay2",
     "/var/lib/containerd": "/var/lib/containerd/io.containerd.content.v1.content",
+    "/run/containerd": "/run/containerd/io.containerd.runtime.v2.task",
+    "/var/run/containerd": "/var/run/containerd/containerd.sock.ttrpc",
     "/proc": "/proc/sys/kernel",
     "/sys": "/sys/fs/cgroup",
     "/root": "/root/.kube/config",
@@ -252,6 +256,10 @@ def test_02_refuses_every_path_the_old_file_listed(enforced: Cluster) -> None:
     assert_every_path_refused(enforced, FORBIDDEN_PATHS)
 
 
+def test_02_refuses_the_runtime_sockets_through_run(enforced: Cluster) -> None:
+    assert_every_path_refused(enforced, RUN_PATHS)
+
+
 SPELLINGS: dict[str, Callable[[str], str]] = {
     "a trailing slash": lambda path: f"{path}/",
     "every slash doubled": lambda path: path.replace("/", "//"),
@@ -263,7 +271,7 @@ SPELLINGS: dict[str, Callable[[str], str]] = {
 
 @pytest.mark.parametrize("spelling", SPELLINGS)
 def test_02_refuses_every_listed_path_spelled_another_way(enforced: Cluster, spelling: str) -> None:
-    assert_every_path_refused(enforced, [SPELLINGS[spelling](path) for path in FORBIDDEN_PATHS])
+    assert_every_path_refused(enforced, [SPELLINGS[spelling](path) for path in FORBIDDEN_PATHS + RUN_PATHS])
 
 
 def test_the_api_server_refuses_a_path_with_two_dots(enforced: Cluster) -> None:
@@ -287,8 +295,8 @@ def test_02_allows_an_ordinary_pod(enforced: Cluster) -> None:
 
 def test_02_allows_what_is_not_in_a_directory_it_covers_whole(enforced: Cluster) -> None:
     """Paths below the directories it matches exactly, and names that only begin like a listed one."""
-    below_exact = ["/etc/localtime", "/var/log/pods", "/var/lib/app", "/var/run/app"]
-    assert_allowed(apply_host_paths(enforced, [*below_exact, "/var/lib/etcd-backup", "/homepage", "/etcetera"]))
+    below_exact = ["/etc/localtime", "/var/log/pods", "/var/lib/app", "/var/run/app", "/run/app"]
+    assert_allowed(apply_host_paths(enforced, [*below_exact, "/var/lib/etcd-backup", "/run/containerd-app", "/homepage", "/etcetera"]))
 
 
 @pytest.mark.parametrize("kind", ["Deployment", "DaemonSet", "StatefulSet", "ReplicationController", "Job", "CronJob"])
@@ -516,9 +524,17 @@ FALCO_REFUSALS = {
     "the directory above an exempt one": (falco_pod(["/sys"]), "/sys"),
     "a path below exempt /proc": (falco_pod(["/proc/sys"]), "/proc/sys"),
     "the runtime sockets": (falco_pod(["/var/run"]), "/var/run"),
+    "the directory above containerd's": (falco_pod(["/run"]), "/run"),
+    "a path below containerd's": (falco_pod(["/run/containerd/containerd.sock"]), "/run/containerd/containerd.sock"),
+    "Docker's socket": (falco_pod(["/run/docker.sock"]), "/run/docker.sock"),
     "a writable mount": (falco_pod(["/etc"], read_only=False), "/etc"),
     "another account in its namespace": (falco_pod(["/etc"], account="default"), "/etc"),
     "its account name in another namespace": (falco_pod(["/etc"], namespace="default"), "/etc"),
+    "containerd's directory for another account": (falco_pod(["/run/containerd"], account="default"), "/run/containerd"),
+    "containerd's directory in another namespace": (
+        falco_pod(["/run/containerd"], namespace="default"),
+        "/run/containerd",
+    ),
 }
 
 
@@ -533,6 +549,11 @@ def falco_accounts(enforced: Cluster) -> Cluster:
 
 def test_02_lets_falco_read_four_host_paths(falco_accounts: Cluster) -> None:
     assert_allowed(falco_accounts.kubectl("apply", DRY_RUN, "-f", "-", objects=[falco_pod(FALCO_PATHS)]))
+
+
+def test_02_lets_falco_mount_containerds_directory_writable(falco_accounts: Cluster) -> None:
+    writable = falco_pod(["/run/containerd"], read_only=False)
+    assert_allowed(falco_accounts.kubectl("apply", DRY_RUN, "-f", "-", objects=[writable]))
 
 
 @pytest.mark.parametrize("case", FALCO_REFUSALS)

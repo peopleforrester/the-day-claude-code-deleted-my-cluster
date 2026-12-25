@@ -25,6 +25,7 @@ spec:
     - name: pod-spec-is-new-or-changed
       expression: request.operation != 'UPDATE' || object.spec != oldObject.spec
   variables:
+    # /var/run is a link to /run on current Linux, so both lists name the runtime sockets each way.
     # Matched exactly, because ordinary pods mount paths below these directories.
     - name: forbiddenPaths
       expression: >-
@@ -33,9 +34,10 @@ spec:
           '/etc',
           '/var',
           '/var/lib',
+          '/run',
+          '/run/docker.sock',
           '/var/run',
-          '/var/run/docker.sock',
-          '/var/run/containerd/containerd.sock'
+          '/var/run/docker.sock'
         ]
     # Matched with everything below them.
     - name: forbiddenTrees
@@ -48,18 +50,28 @@ spec:
           '/var/lib/kubelet',
           '/var/lib/docker',
           '/var/lib/containerd',
+          '/run/containerd',
+          '/var/run/containerd',
           '/proc',
           '/sys',
           '/root',
           '/home',
           '/boot'
         ]
-    # Falco reads these four from the host. Only its own service account gets them, in its own
-    # namespace, and only where every container that mounts one does so read-only.
-    - name: falcoPaths
+    # Falco's exemptions are for its own service account, in its own namespace.
+    - name: isFalco
       expression: >-
         request.namespace == 'falco' && object.spec.?serviceAccountName.orValue('') == 'falco'
-          ? ['/boot', '/etc', '/proc', '/sys/kernel'] : []
+    # Falco reads these four from the host. It gets them only where every container that mounts
+    # one does so read-only.
+    - name: falcoPaths
+      expression: >-
+        variables.isFalco ? ['/boot', '/etc', '/proc', '/sys/kernel'] : []
+    # Falco asks containerd for container names here. Its chart mounts the directory writable, and
+    # a read-only mount would not stop a pod from using the socket.
+    - name: falcoWritablePaths
+      expression: >-
+        variables.isFalco ? ['/run/containerd'] : []
     - name: writableMounts
       expression: >-
         (object.spec.containers
@@ -82,6 +94,7 @@ spec:
     - name: badPaths
       expression: >-
         variables.hostPaths
+          .filter(h, !(h.path in variables.falcoWritablePaths))
           .filter(h, !(h.path in variables.falcoPaths
             && variables.writableMounts.all(names, !(h.volume in names))))
           .filter(h, h.path in variables.forbiddenPaths

@@ -164,15 +164,18 @@ neither. Falco drops the three when it loads the file, so they never fire.
 five capabilities and no privileged container, so `vap/deny-privileged.yaml` and
 Kyverno policy 03 need no exemption. Policy 02 lets the `falco` service account
 in the `falco` namespace mount `/boot`, `/etc`, `/proc` and `/sys/kernel`,
-read-only. Anyone who can create pods in that namespace can use that, so give no
-agent access to it.
+read-only. It also lets that account mount `/run/containerd`, writable, because
+Falco gets container names from containerd's socket there. A process that can use
+that socket as root controls every container on the node. Anyone who can create
+pods in that namespace can use all of this, so give no agent access to it.
 
 **What policy 02 will report that you installed on purpose.** It covers
-`/etc/cni`, `/var/lib/kubelet` and `/sys` with everything below them. Storage
-drivers, GPU device plugins and network plugins mount paths there. Kyverno's
-default settings skip the ones in `kube-system`. Before you enforce, find the
-rest in the Audit week's reports. Give each an exemption by service account and
-namespace, like the one Falco has in the file.
+`/etc/cni`, `/var/lib/kubelet`, `/sys` and `/run/containerd` with everything below
+them. Storage drivers, GPU device plugins, network plugins and agents that talk
+to containerd mount paths there. Kyverno's default settings skip the ones in
+`kube-system`. Before you enforce, find the rest in the Audit week's reports.
+Give each an exemption by service account and namespace, like the one Falco has
+in the file.
 
 ---
 
