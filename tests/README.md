@@ -121,6 +121,7 @@ fails when the variable is unset, the repo has a commit, or `gh` is not its admi
 
 Its branch protection checks passed on GitHub on 2026-12-25, on a private repo
 (`decisions.md`, #70), and its scan checks on another private repo the same day (#79).
+All six passed on a third on 2026-12-26, with the `trivy-fs` job on Trivy v0.77.0 (#90).
 It has not been run on a public one, which only Michael may create.
 `.github/workflows/kit-code-scanning.yml` runs the kit's `checkov` job and its upload in
 this repo, which is public.
@@ -144,8 +145,8 @@ the guide's `terraform apply`, answering `yes`. It checks that the command exits
 `main` then has the file's rules and required checks, that `evaluate.sh` reports PASS
 for branch protection with no classic protection there (#82), and that a pull request
 matches each required check to the job of that name, finished and passed. It passed on
-GitHub on 2026-12-25, on a private repo, before it had the `evaluate.sh` check, which was
-then run by hand on the same repo (`decisions.md`, #78).
+GitHub on 2026-12-25, on a private repo, before it had the `evaluate.sh` check (#78), and
+with that check on another on 2026-12-26 (`decisions.md`, #90).
 
 ## Adding tests
 

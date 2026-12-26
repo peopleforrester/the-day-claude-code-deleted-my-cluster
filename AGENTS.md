@@ -170,8 +170,8 @@ be skipped on a private one, so give it a private repo without Code Security. Pa
 It runs `terraform apply` on the kit's ruleset, checks that `evaluate.sh` passes branch
 protection, opens a pull request, and checks that GitHub matched all six required
 checks to the jobs that ran and that each passed. It
-needs `terraform` too, and passed at `db452db` on a private repo, before it had the
-`evaluate.sh` check (`decisions.md`, #78).
+needs `terraform` too, and last passed at `aeeaf26` on a private repo on 2026-12-26
+(`decisions.md`, #90).
 Both push and change settings, so each
 refuses a repo that has any commit, and nothing runs them on a schedule. They need
 `gh` signed in as the repo's admin and git over SSH, which a dispatched run does
@@ -179,8 +179,8 @@ not have. Run Path A's on a new private repo, and have Michael run it on a new
 public one, which only he may create, after changing Path A or the kit's
 `security-scan.yml`. Run Path B's on a new repo after changing the
 ruleset or a workflow it requires. They leave each repo behind for its owner to
-delete. Path A's passed on a private repo on 2026-12-25 and has not yet been run on a
-public one (`decisions.md`, #79).
+delete. Path A's last passed on a private repo on 2026-12-26 and has not yet been run on a
+public one (`decisions.md`, #79, #90).
 
 `.github/workflows/kit-code-scanning.yml` shows that the kit's `checkov` job uploads its
 results where GitHub takes them. It covers neither Path A nor the `trivy-fs` upload, so

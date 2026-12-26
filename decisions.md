@@ -1752,3 +1752,40 @@ documented command passes no `--wait`, returned in 24 seconds here on Helm 4.2.1
 followed by `kubectl wait`.
 
 No dependency was added.
+
+## 2026-12-26 · Both GitHub suites passed with the trivy-fs job on Trivy v0.77.0 (#90)
+
+This closes "The job has not run on GitHub at this pin" in the #89 entry above, "The job itself
+has not run on GitHub with this input" in the #81 entry, and "The suite has not been run again"
+in the second #78 entry.
+
+**Both ran at `aeeaf26` on 2026-12-26,** each on a new private repo under a personal account.
+
+- Path A, `e2e_github/test_branch_protection_live.py`: 6 of 6, on
+  `peopleforrester/guardrails-kit-throwaway-90-path-a`. All five scan jobs passed on the pull
+  request holding only the kit (run 51994939216), with the uploads skipped. `checkov` failed the
+  one that added a privileged pod (run 51995064772).
+- Path B, `e2e_github/test_ruleset_live.py`: 4 of 4, on
+  `peopleforrester/guardrails-kit-throwaway-90-path-b`. `terraform apply` exited 0, `evaluate.sh`
+  passed branch protection on the ruleset alone, and all six required checks matched their jobs
+  and passed (`security-scan` run 51995739933).
+
+**The action installed Trivy v0.77.0.** The download was in the `trivy-fs` job of each repo's
+first push to `main` (runs 51994915378 and 51995704513), whose log says
+`found version: 0.77.0`. The pull requests' jobs restored that binary from GitHub's cache.
+
+**A clean pass says little about Trivy's rules.** On the kit's files alone the log reads
+`Detected config files num=0`. The privileged pod is what exercised them: `trivy-fs` failed on it
+with KSV-0014, KSV-0017 and KSV-0118, all HIGH. The suite prints that result and asserts only
+`checkov`'s.
+
+**`gitleaks` failed on the first push to `main` in both repos.** Neither suite looks at that
+push. gitleaks-action v2.3.9 scans `<first pushed commit>^..<last>`, and a new repo's first
+commit has no parent, so git refuses the range. It reported no leak, and it scanned nothing. The
+pull requests passed, because their first commit has a parent. v3.0.0, the latest release, builds the
+same range. The fix is a follow-up.
+
+**Still not run:** Path A on a public repo, which is Michael's step (#79). Both repos stay until
+he deletes them.
+
+No dependency was added.

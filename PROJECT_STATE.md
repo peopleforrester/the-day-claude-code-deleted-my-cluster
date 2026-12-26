@@ -162,11 +162,11 @@ mails on every Monday's run.
   e2e_github/test_branch_protection_live.py`, by hand on an empty repo its `gh` login administers. Runs the kit's branch
   protection step there (#70), which passed on GitHub on 2026-12-25, and its
   security scans on a clean and a violating pull request (#79), which passed on a
-  private repo the same day.
+  private repo the same day. All six tests passed on another on 2026-12-26, at `aeeaf26` (#90).
 - GitHub, Path B: `KIT_EMPTY_TERRAFORM_REPO=owner/name uv run pytest -q -rP
   e2e_github/test_ruleset_live.py`, by hand on another empty repo, with `terraform`.
-  It passed on GitHub on 2026-12-25, at `db452db`, before it had its `evaluate.sh`
-  check (#78, `decisions.md`).
+  It passed on GitHub on 2026-12-25 (#78), and with its `evaluate.sh` check on
+  2026-12-26, at `aeeaf26` (#90, `decisions.md`).
 - CI: two workflows. `.github/workflows/kit-code-scanning.yml` runs the kit's
   `checkov` job on the kit's Layer 1 files and uploads to this repo's code scanning (#79).
   `.github/workflows/falco-rootful.yml` (#75) runs the rootful suite
@@ -520,8 +520,11 @@ mails on every Monday's run.
   runs the scan through the pinned action's own scripts (`decisions.md`)
 - 2026-12-26 the kit's `trivy-fs` job runs Trivy v0.77.0 from trivy-action v0.36.0 (#89).
   v0.69.3 skipped a CloudFront rule that needs 0.72.0. `e2e/test_kit_trivy_live.py` fails
-  when a downloaded rule needs a newer Trivy than the job names. The job has not run on
-  GitHub at this pin (`decisions.md`)
+  when a downloaded rule needs a newer Trivy than the job names. The job first ran on
+  GitHub at this pin in #90's runs (`decisions.md`)
 - 2026-12-26 the live `sk-tmp-check` prints no path finding again (#88). The Path B test
   now builds the copy command from `CLONE_DIR` in `tests/test_kit_clone_paths.py`, which
   that file holds to the guide's `git clone` line. No waiver was added
+- 2026-12-26 both `e2e_github/` suites passed on new private repos at `aeeaf26`, with the
+  kit's `trivy-fs` job on Trivy v0.77.0 (#90). `gitleaks` fails on the first push to a new
+  repo, which neither suite checks, and is a follow-up (`decisions.md`)
