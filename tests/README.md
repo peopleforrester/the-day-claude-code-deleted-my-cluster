@@ -151,7 +151,8 @@ the guide's `terraform apply`, answering `yes`. It checks that the command exits
 for branch protection with no classic protection there (#82), and that a pull request
 matches each required check to the job of that name, finished and passed. It passed on
 GitHub on 2026-12-25, on a private repo, before it had the `evaluate.sh` check (#78), and
-with that check on another on 2026-12-26 (`decisions.md`, #90).
+with that check on two others on 2026-12-26, the second after the `gitleaks` job changed
+(`decisions.md`, #90, #93).
 
 `e2e_github/test_first_push_secret_live.py`, run with
 `KIT_EMPTY_SECRET_REPO=owner/name uv run pytest -q -rP e2e_github/test_first_push_secret_live.py`,

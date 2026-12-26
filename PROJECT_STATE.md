@@ -167,7 +167,8 @@ mails on every Monday's run.
 - GitHub, Path B: `KIT_EMPTY_TERRAFORM_REPO=owner/name uv run pytest -q -rP
   e2e_github/test_ruleset_live.py`, by hand on another empty repo, with `terraform`.
   It passed on GitHub on 2026-12-25 (#78), and with its `evaluate.sh` check on
-  2026-12-26, at `aeeaf26` (#90, `decisions.md`).
+  2026-12-26, at `aeeaf26` (#90) and again at `94373ee`, on the `gitleaks` job as #92
+  left it (#93, `decisions.md`).
 - GitHub, a secret in the first push: `KIT_EMPTY_SECRET_REPO=owner/name uv run pytest -q -rP
   e2e_github/test_first_push_secret_live.py`, by hand on a third empty repo. It passed on
   GitHub on 2026-12-26, at `9a179e5` (#91).
@@ -539,5 +540,6 @@ mails on every Monday's run.
 - 2026-12-26 the kit's `gitleaks` job scans a merge queue's commits itself, because
   gitleaks-action refuses that event (#92). `e2e/test_kit_gitleaks_live.py` runs the step.
   It has not been seen on GitHub, where a queue needs an organization's repo (`decisions.md`).
-  #91's two suites passed again at `9a179e5`, on the job as #92 left it. Path B's has not
-  run since either change
+  #91's two suites passed again at `9a179e5`, on the job as #92 left it
+- 2026-12-26 Path B's suite passed 4 of 4 on a new private repo at `94373ee`, its first run
+  since #91 and #92 changed the `gitleaks` job the ruleset requires (#93, `decisions.md`)

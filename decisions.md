@@ -1906,3 +1906,25 @@ same job and `gitleaks` passed on both. The run is a follow-up.
 **Still not seen on GitHub:** the step on a merge queue's event (#92).
 
 All four of #91's repos stay until Michael deletes them. No dependency was added.
+
+## 2026-12-26 · Path B's suite passed on GitHub on the changed gitleaks job (#93)
+
+This closes "Path B's suite has not run since #91 and #92 changed the job" in the entry above.
+
+**It ran at `94373ee` on 2026-12-26,** on a new private repo under a personal account,
+`peopleforrester/guardrails-kit-throwaway-93-path-b`. That commit contains `9a179e5`, and the
+`security-scan.yml` in the repo is the same git blob as the kit's, `878ab56`.
+
+`e2e_github/test_ruleset_live.py` passed 4 of 4. `terraform apply` exited 0, `evaluate.sh` passed
+branch protection on the ruleset alone, and all six required checks matched their jobs and
+passed: `checkov`, `gitleaks`, `kube-linter` and `trivy-fs` in `security-scan` run 52009559356,
+`kyverno` in `policy-check` run 52009559403, and `title` in `pr-validation` run 52009629268.
+
+**Both halves of the `gitleaks` job ran.** gitleaks-action scanned the pull request's one commit.
+On the first push to `main` (run 52009530646) the job's own step scanned both commits, and its
+log reads `no leaks found`. The suite does not look at that push; Path A's does.
+
+**Still not seen on GitHub:** the job on a merge queue's event (#92), and Path A on a public repo,
+which is Michael's step (#79).
+
+The repo stays until Michael deletes it. No dependency was added.

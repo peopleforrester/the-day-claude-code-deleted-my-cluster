@@ -174,8 +174,8 @@ be skipped on a private one, so give it a private repo without Code Security. Pa
 It runs `terraform apply` on the kit's ruleset, checks that `evaluate.sh` passes branch
 protection, opens a pull request, and checks that GitHub matched all six required
 checks to the jobs that ran and that each passed. It
-needs `terraform` too, and last passed at `aeeaf26` on a private repo on 2026-12-26
-(`decisions.md`, #90). The third is
+needs `terraform` too, and last passed at `94373ee` on a private repo on 2026-12-26
+(`decisions.md`, #93). The third is
 `KIT_EMPTY_SECRET_REPO=owner/name uv run pytest -q -rP e2e_github/test_first_push_secret_live.py`.
 It commits a made-up secret, removes it, makes the first push, and checks that `gitleaks`
 fails and names the commit (#91). It changes no settings. Run it and Path A's after changing
@@ -189,8 +189,7 @@ public one, which only he may create, after changing Path A or the kit's
 ruleset or a workflow it requires. They leave each repo behind for its owner to
 delete. Path A's last passed on a private repo on 2026-12-26 and has not yet been run on a
 public one (`decisions.md`, #79, #90). It and the third suite passed at `9a179e5` that day,
-each on a new private repo (`decisions.md`, #91). Path B's has not run since #91 and #92
-changed the `gitleaks` job.
+each on a new private repo (`decisions.md`, #91).
 
 `.github/workflows/kit-code-scanning.yml` shows that the kit's `checkov` job uploads its
 results where GitHub takes them. It covers neither Path A nor the `trivy-fs` upload, so
