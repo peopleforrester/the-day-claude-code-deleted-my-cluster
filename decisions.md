@@ -1624,3 +1624,30 @@ SHA-256 because the project's releases were compromised in March 2026. It is not
 latest (0.77.0 on this date): the test runs what a reader's job runs. Trivy's rules are
 downloaded too, so a rule whose severity changes upstream can fail the test's first
 assertion on each pod. That one names the severities found, and the pod is what to change.
+
+## 2026-12-26 · The documented Falco install passed on a cluster, kernel probe on (#67)
+
+This closes "#67 stays open until then" in the second #67 entry above.
+
+**All six tests of `e2e_rootful/` passed at `cfddc08`,** in GitHub Actions run 51987547274 on
+its push to `staging`, in 178 seconds. The suite ran the README's Falco steps exactly as
+written, with chart 9.2.2, on a kind cluster with the VAP and the five policies applied.
+
+- The running Falco had loaded `AI Agent Ran kubeadm reset`, and of the kit's twelve rules
+  exactly the nine the README's table calls live. The other three need the k8saudit plugin.
+- With the five policies in `Deny`, every Falco pod was deleted and its replacement came back
+  Ready. A privileged pod in `default` was refused.
+- A harmless program named `kubeadm`, run with `reset` and a marker on the host and again in a
+  pod, drew an `Emergency` event carrying that marker each time.
+
+**Chart 9.2.2, Falco 0.45.2, is still the newest** in the Falco chart index on 2026-12-26.
+
+**The kit's `README.md` and `three-layers.md` already name the nine live rules and the three
+that need the plugin.** `tests/test_kit_falco_docs.py` holds both to the rules file, so
+neither changed here.
+
+**The run is evidence for that commit.** The workflow repeats it when the kit's Layer 2 or the
+suite changes. Its Monday run starts once the workflow is on `main`, because GitHub runs a
+schedule only from the default branch, and on 2026-12-26 it is on `staging` alone.
+
+No dependency was added.

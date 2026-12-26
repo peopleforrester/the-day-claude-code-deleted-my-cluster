@@ -157,7 +157,7 @@ mails on every Monday's run.
   llm-coding-workflow and scripts-knowledge.
 - Rootful: `uv run pytest -q e2e_rootful`, run by the workflow below. Runs the
   kit's Falco install on a kind cluster, kernel probe on (#67). All six
-  tests passed on GitHub on 2026-12-25, at `0e2fab2`.
+  tests passed on GitHub on 2026-12-26, at `cfddc08`.
 - GitHub, Path A: `KIT_EMPTY_GITHUB_REPO=owner/name uv run pytest -q -rP
   e2e_github/test_branch_protection_live.py`, by hand on an empty repo its `gh` login administers. Runs the kit's branch
   protection step there (#70), which passed on GitHub on 2026-12-25, and its
@@ -431,6 +431,8 @@ mails on every Monday's run.
   `e2e_rootful/` keeps the probe on and checks that the `kubeadm reset` rule
   fires. No declared command runs that suite. It first passed the same day, on
   the GitHub-hosted runner #75 gave it (`decisions.md`)
+- 2026-12-26 that suite passed at `cfddc08`, the README's Falco command run as written
+  with the kernel probe on, which was the last thing #67 waited for (`decisions.md`)
 - 2026-12-25 the kit's Layer 1 pre-commit hook refuses `etcd --force-new-cluster`
   (#71), which its pattern had missed, and `START_HERE.md` closes by naming
   Layers 1 and 3, the two a test shows refusing that command (`decisions.md`)
