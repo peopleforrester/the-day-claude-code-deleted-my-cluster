@@ -15,6 +15,8 @@ from e2e.kit_falco import RULES, readme_falco_steps, readme_rules
 VAP = LAYER_2 / "vap" / "deny-privileged.yaml"
 RULE = "AI Agent Ran kubeadm reset"
 FALCO = ("-l", "app.kubernetes.io/name=falco", "-c", "falco")
+# Downloads Falco's stock rules before Falco starts.
+RULES_DOWNLOAD = ("-l", "app.kubernetes.io/name=falco", "-c", "falcoctl-artifact-install")
 
 
 def falco_pods(cluster: Cluster) -> dict[str, bool]:
@@ -36,12 +38,21 @@ def falco_log(cluster: Cluster) -> str:
 
 @contextmanager
 def saying_what_falco_said(cluster: Cluster) -> Iterator[None]:
-    """Adds the release's pods and Falco's log to a check that fails, since the cluster is deleted with them."""
+    """Adds the release's pods and the logs of Falco and its rules download to a check that fails.
+
+    The cluster is deleted with them.
+    """
     try:
         yield
     except AssertionError as error:
         said = [str(error)]
-        for args in (("get", "pods", "-o", "wide"), ("describe", "pods"), ("logs", *FALCO, "--tail=60")):
+        for args in (
+            ("get", "pods", "-o", "wide"),
+            ("describe", "pods"),
+            ("logs", *RULES_DOWNLOAD, "--tail=60"),
+            ("logs", *RULES_DOWNLOAD, "--previous", "--tail=60"),
+            ("logs", *FALCO, "--tail=60"),
+        ):
             result = cluster.run("kubectl", "-n", "falco", *args)
             said.append(f"--- kubectl -n falco {' '.join(args)}\n{result.stdout}{result.stderr}")
         raise AssertionError("\n".join(said)) from error

@@ -30,6 +30,20 @@ def test_a_failed_check_carries_the_pods_and_the_log(tmp_path: Path, monkeypatch
     assert "and on stderr" in said
 
 
+@pytest.mark.parametrize("logs", ["falco", "falcoctl-artifact-install", "falcoctl-artifact-install --previous"])
+def test_a_failed_check_carries_the_log_of_each_container_falco_needs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, logs: str
+) -> None:
+    """The init container downloads Falco's stock rules. When it fails, Falco never starts and has no log.
+
+    Its own log is the current attempt's, which is empty just after a restart, so the one before is needed too.
+    """
+    cluster = cluster_with_stub_kubectl(tmp_path, monkeypatch)
+    with pytest.raises(AssertionError) as caught, saying_what_falco_said(cluster):
+        raise AssertionError("the rollout timed out")
+    assert f"kubectl said: -n falco logs -l app.kubernetes.io/name=falco -c {logs} --tail=60" in str(caught.value)
+
+
 def test_a_check_that_passes_runs_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     cluster = cluster_with_stub_kubectl(tmp_path, monkeypatch)
     monkeypatch.setattr(cluster, "run", lambda *args: pytest.fail(f"ran {args}"))

@@ -1580,3 +1580,25 @@ the suite on it. AGENTS.md says so. That run has not happened yet.
 **The workflow has not run yet.** Its first run follows the push to `staging`.
 
 No dependency was added.
+
+## 2026-12-26 · A failed Falco check prints the log of its rules download (#75)
+
+`e2e_rootful/` is green at `b7734ae`, `0e83f0e`, `0ca47fa` and `0e2fab2`. The #87 entry above
+records the first and last of those runs.
+
+**One run failed, and its log could not say why.** At `150da53`, in run 51753230400, the init
+container `falcoctl-artifact-install` exited 1 on each of its six attempts, so Falco never
+started. That container downloads Falco's stock rules. The suite printed only the `falco`
+container's log, which did not exist yet. The next run passed. Between the two, nothing that
+container uses had changed: a comment in the Falco values, and policy 02, which was not
+enforcing at that point. GitHub's status page lists no incident for that day.
+
+**The suites now print that container's log, for its current attempt and the one before.** On a
+kind cluster, with the install pointed at a rules version that does not exist, the current
+attempt's log was once empty just after a restart. On the next try the report had both, and
+each held the registry's error.
+
+**The install is left as it is.** The cause is unknown, and Kubernetes already retries the
+download. A later failure will name itself.
+
+No dependency was added.
