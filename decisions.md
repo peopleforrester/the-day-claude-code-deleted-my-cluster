@@ -1879,3 +1879,30 @@ scan should read the same commits. The offline tests and `e2e/test_kit_gitleaks_
 that, and pass. GitHub's own reading of the condition has not been seen.
 
 Both repos stay until Michael deletes them. No dependency was added.
+
+## 2026-12-26 · Both first-push suites passed on GitHub on the job as #92 left it (#91)
+
+This closes "Both suites are owed a run" in the entry above.
+
+**Both ran at `9a179e5` on 2026-12-26,** each on a new private repo under a personal account. The
+`security-scan.yml` in each repo is the same git blob as the kit's, `878ab56`.
+
+- Path A, `e2e_github/test_branch_protection_live.py`: 7 of 7, on
+  `peopleforrester/guardrails-kit-throwaway-91-path-a-2`. All five scan jobs passed on the first
+  push to `main` (run 52006203737). The `gitleaks` log reads `2 commits scanned` and
+  `no leaks found`, and two commits were pushed.
+- The secret, `e2e_github/test_first_push_secret_live.py`: 1 of 1, on
+  `peopleforrester/guardrails-kit-throwaway-91-secret-2`. The `gitleaks` job failed (run
+  52006764384) and named `generic-api-key` in `4387a85`, a commit whose file the last commit
+  removes. The other four jobs passed.
+
+In both runs the `scan first push or merge queue` step ran and gitleaks-action was skipped, so
+GitHub reads the wider condition as the offline tests do on a push.
+
+**Path B's suite has not run since #91 and #92 changed the job.** Its last pass is at `aeeaf26`.
+The ruleset requires `gitleaks`, so `AGENTS.md` asks for a run. Path A's pull requests ran the
+same job and `gitleaks` passed on both. The run is a follow-up.
+
+**Still not seen on GitHub:** the step on a merge queue's event (#92).
+
+All four of #91's repos stay until Michael deletes them. No dependency was added.

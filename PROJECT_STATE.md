@@ -162,11 +162,15 @@ mails on every Monday's run.
   e2e_github/test_branch_protection_live.py`, by hand on an empty repo its `gh` login administers. Runs the kit's branch
   protection step there (#70), which passed on GitHub on 2026-12-25, and its
   security scans on a clean and a violating pull request (#79), which passed on a
-  private repo the same day. All six tests passed on another on 2026-12-26, at `aeeaf26` (#90).
+  private repo the same day. All six tests passed on another on 2026-12-26, at `aeeaf26` (#90),
+  and all seven at `9a179e5` once it checked the first push (#91).
 - GitHub, Path B: `KIT_EMPTY_TERRAFORM_REPO=owner/name uv run pytest -q -rP
   e2e_github/test_ruleset_live.py`, by hand on another empty repo, with `terraform`.
   It passed on GitHub on 2026-12-25 (#78), and with its `evaluate.sh` check on
   2026-12-26, at `aeeaf26` (#90, `decisions.md`).
+- GitHub, a secret in the first push: `KIT_EMPTY_SECRET_REPO=owner/name uv run pytest -q -rP
+  e2e_github/test_first_push_secret_live.py`, by hand on a third empty repo. It passed on
+  GitHub on 2026-12-26, at `9a179e5` (#91).
 - CI: two workflows. `.github/workflows/kit-code-scanning.yml` runs the kit's
   `checkov` job on the kit's Layer 1 files and uploads to this repo's code scanning (#79).
   `.github/workflows/falco-rootful.yml` (#75) runs the rootful suite
@@ -535,4 +539,5 @@ mails on every Monday's run.
 - 2026-12-26 the kit's `gitleaks` job scans a merge queue's commits itself, because
   gitleaks-action refuses that event (#92). `e2e/test_kit_gitleaks_live.py` runs the step.
   It has not been seen on GitHub, where a queue needs an organization's repo (`decisions.md`).
-  #92 changed the job after #91's two suites passed, so both are owed a run on it
+  #91's two suites passed again at `9a179e5`, on the job as #92 left it. Path B's has not
+  run since either change

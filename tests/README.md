@@ -123,7 +123,8 @@ fails when the variable is unset, the repo has a commit, or `gh` is not its admi
 Its branch protection checks passed on GitHub on 2026-12-25, on a private repo
 (`decisions.md`, #70), and its scan checks on another private repo the same day (#79).
 All six passed on a third on 2026-12-26, with the `trivy-fs` job on Trivy v0.77.0 (#90).
-With the check of the first push added, all seven passed at `3eee632` on a fourth that day (#91).
+With the check of the first push added, all seven passed at `3eee632` on a fourth that day, and
+at `9a179e5` on a fifth, after #92 changed the `gitleaks` job (#91).
 It has not been run on a public one, which only Michael may create.
 `.github/workflows/kit-code-scanning.yml` runs the kit's `checkov` job and its upload in
 this repo, which is public.
@@ -156,7 +157,8 @@ with that check on another on 2026-12-26 (`decisions.md`, #90).
 `KIT_EMPTY_SECRET_REPO=owner/name uv run pytest -q -rP e2e_github/test_first_push_secret_live.py`,
 needs a third empty repo. It follows the Layer 1 section, commits a made-up secret and removes
 it, then makes the first push, and checks that `gitleaks` fails, names the commit and
-does not print the secret (#91). It passed on GitHub on 2026-12-26, at `3eee632`, on a private repo.
+does not print the secret (#91). It passed on GitHub on 2026-12-26, at `3eee632` and
+again at `9a179e5`, each time on a new private repo.
 
 ## Adding tests
 
