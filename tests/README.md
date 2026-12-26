@@ -123,6 +123,7 @@ fails when the variable is unset, the repo has a commit, or `gh` is not its admi
 Its branch protection checks passed on GitHub on 2026-12-25, on a private repo
 (`decisions.md`, #70), and its scan checks on another private repo the same day (#79).
 All six passed on a third on 2026-12-26, with the `trivy-fs` job on Trivy v0.77.0 (#90).
+With the check of the first push added, all seven passed at `3eee632` on a fourth that day (#91).
 It has not been run on a public one, which only Michael may create.
 `.github/workflows/kit-code-scanning.yml` runs the kit's `checkov` job and its upload in
 this repo, which is public.
@@ -131,7 +132,7 @@ It runs `START_HERE.md`'s Layer 1 section, its push and Path A as written, and c
 that Path A exits 0, that `main` then requires the checks the guide names, and that
 `evaluate.sh` reports PASS for branch protection. It checks that every `security-scan` job
 passed on the first push to `main`, and that `gitleaks` read as many commits as were
-pushed (#91, not yet run on GitHub). It then commits the Layer 3
+pushed (#91). It then commits the Layer 3
 section on a branch, opens a pull request, and checks that each required check was
 matched to a finished `security-scan` job (#70). Every `security-scan` job must pass
 there, since the repo holds only the kit's files. On a public repo the checkov and
@@ -155,7 +156,7 @@ with that check on another on 2026-12-26 (`decisions.md`, #90).
 `KIT_EMPTY_SECRET_REPO=owner/name uv run pytest -q -rP e2e_github/test_first_push_secret_live.py`,
 needs a third empty repo. It follows the Layer 1 section, commits a made-up secret and removes
 it, then makes the first push, and checks that `gitleaks` fails, names the commit and
-does not print the secret (#91). It has not run on GitHub yet.
+does not print the secret (#91). It passed on GitHub on 2026-12-26, at `3eee632`, on a private repo.
 
 ## Adding tests
 

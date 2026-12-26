@@ -531,7 +531,8 @@ mails on every Monday's run.
 - 2026-12-26 the kit's `gitleaks` job scans the whole history on the push that creates `main`,
   which gitleaks-action cannot (#91). `e2e/test_kit_gitleaks_live.py` runs that step. Path A's
   suite checks the first push's run, and `e2e_github/test_first_push_secret_live.py` pushes a
-  secret. Neither has run on GitHub with this change yet (`decisions.md`)
+  secret. Both passed on new private repos at `3eee632` the same day (`decisions.md`)
 - 2026-12-26 the kit's `gitleaks` job scans a merge queue's commits itself, because
   gitleaks-action refuses that event (#92). `e2e/test_kit_gitleaks_live.py` runs the step.
-  It has not been seen on GitHub, where a queue needs an organization's repo (`decisions.md`)
+  It has not been seen on GitHub, where a queue needs an organization's repo (`decisions.md`).
+  #92 changed the job after #91's two suites passed, so both are owed a run on it

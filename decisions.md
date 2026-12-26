@@ -1853,3 +1853,29 @@ action's list too. It reads only the syntax this job uses and refuses the rest.
 from GitHub's webhook schema, and the tests run the step on commits shaped as a queue makes them.
 
 No dependency was added.
+
+## 2026-12-26 · Both first-push suites passed on GitHub, before #92 changed the job (#91)
+
+This closes "Not yet run on GitHub" in the #91 entry above, for the job as that entry left it.
+
+**Both ran at `3eee632` on 2026-12-26,** each on a new private repo under a personal account.
+
+- Path A, `e2e_github/test_branch_protection_live.py`: 7 of 7, on
+  `peopleforrester/guardrails-kit-throwaway-91-path-a`. All five scan jobs passed on the first
+  push to `main` (run 52001913260). The `gitleaks` log reads `2 commits scanned` and
+  `no leaks found`, and two commits were pushed.
+- The secret, `e2e_github/test_first_push_secret_live.py`: 1 of 1, on
+  `peopleforrester/guardrails-kit-throwaway-91-secret`. The `gitleaks` job failed (run
+  52002683328) and named `generic-api-key` in `c72443a`, a commit whose file the last commit
+  removes. The log shows the secret as `REDACTED`.
+
+**gitleaks counts only commits that add a line.** Its log for the second repo reads
+`3 commits scanned` for four pushed, because the last one only deletes. Path A's suite compares
+the count with the commits pushed, which holds while both of the guide's commits add files.
+
+**Both suites are owed a run on the job as #92 left it.** `9a179e5` merged after these runs. It
+renamed the step, widened its condition and added `BASE_SHA`, which is empty on a push, so the
+scan should read the same commits. The offline tests and `e2e/test_kit_gitleaks_live.py` hold
+that, and pass. GitHub's own reading of the condition has not been seen.
+
+Both repos stay until Michael deletes them. No dependency was added.
