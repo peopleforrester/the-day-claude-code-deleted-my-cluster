@@ -1827,3 +1827,29 @@ there. The kit's branch protection refuses such a push.
 needs a repo of its own, because a repo has one first push.
 
 No dependency was added to this repo. The kit's job downloads the gitleaks release itself.
+
+## 2026-12-26 · The kit's gitleaks job scans a merge queue's commits itself (#92)
+
+gitleaks-action exits 1 on any event but `push`, `pull_request`, `workflow_dispatch` and
+`schedule`. The workflow also runs on `merge_group`, and the ruleset requires `gitleaks`. An
+organization that turned the queue on would have had every queued merge fail.
+
+**The step that scans a new repo's first push now takes `merge_group` too.** GitHub's payload
+names the commit the queue built on, `merge_group.base_sha`, and the step reads from there to
+`GITHUB_SHA`. A push has no such field, so the step still reads the whole history there. The
+action is skipped on both.
+
+**The queued commits are scanned again though each pull request was.** Skipping the job on
+`merge_group` would also satisfy the required check. The queue makes new commits, so the job
+reads what will land on `main`.
+
+**A range git cannot read fails the job.** gitleaks 8.24.3 exits 1 then, and a test holds that.
+
+**`tests/github_expressions.py` evaluates the job's `if` and `env` expressions.** The tests ask
+which steps run on each event the workflow names, so a trigger added later is held to the
+action's list too. It reads only the syntax this job uses and refuses the rest.
+
+**Not seen on GitHub.** A merge queue needs an organization's repo. The payload's fields come
+from GitHub's webhook schema, and the tests run the step on commits shaped as a queue makes them.
+
+No dependency was added.

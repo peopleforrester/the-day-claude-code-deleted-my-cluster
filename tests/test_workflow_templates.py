@@ -11,6 +11,9 @@ import textwrap
 from pathlib import Path
 
 import pytest
+import yaml
+
+from tests.github_expressions import evaluate
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 TEMPLATE_DIR = REPO_ROOT / "guardrails-three-layer" / "layer-1-git-ci" / ".github" / "workflows"
@@ -189,15 +192,46 @@ def test_trivy_release_is_named() -> None:
     assert "version: v0.77.0" in inputs, inputs
 
 
-def test_gitleaks_runs_one_of_its_two_scans_on_every_event() -> None:
-    """gitleaks-action cannot scan a push whose first commit has no parent (#91)."""
-    _, first_push, action = _steps(_security_scan_jobs()["gitleaks"])
-    assert first_push.startswith("name: scan first push\n        if: github.event.created\n"), first_push
-    assert action.startswith("uses: gitleaks/gitleaks-action@"), action
-    assert "\n        if: ${{ !github.event.created }}\n" in action, action
+# gitleaks-action v2.3.9's supportedEvents (src/index.js). It exits 1 on any other, and v3.0.0 lists the same four.
+GITLEAKS_ACTION_EVENTS = {"push", "pull_request", "workflow_dispatch", "schedule"}
 
 
-def test_first_push_scan_refuses_a_download_with_another_hash(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("event_name", "event", "runs_action"),
+    [
+        ("push", {"created": True}, False),
+        ("push", {"created": False}, True),
+        ("pull_request", {"action": "opened"}, True),
+        ("merge_group", {"action": "checks_requested"}, False),
+    ],
+    ids=["first-push", "push", "pull-request", "merge-queue"],
+)
+def test_gitleaks_runs_the_one_scan_that_can_read_the_event(
+    event_name: str, event: dict[str, object], runs_action: bool
+) -> None:
+    """gitleaks-action cannot scan a push whose first commit has no parent (#91), and refuses merge_group (#92)."""
+    workflow = yaml.safe_load(SECURITY_SCAN.read_text(encoding="utf-8"))
+    github = {"event_name": event_name, "event": event}
+    checkout, *scans = workflow["jobs"]["gitleaks"]["steps"]
+    assert checkout["uses"].startswith("actions/checkout@") and "if" not in checkout
+    ran = [step for step in scans if evaluate(step["if"], github)]
+    assert len(ran) == 1, ran
+    assert ran[0].get("uses", "").startswith("gitleaks/gitleaks-action@") is runs_action, ran
+
+
+def test_gitleaks_action_gets_no_event_it_refuses() -> None:
+    """Every event the workflow runs on, so a trigger added later is held to it too (#92)."""
+    workflow = yaml.safe_load(SECURITY_SCAN.read_text(encoding="utf-8"))
+    triggers = workflow[True]  # YAML 1.1 reads the key `on` as true
+    assert {"push", "pull_request", "merge_group"} <= triggers.keys()
+    steps = workflow["jobs"]["gitleaks"]["steps"]
+    actions = [step for step in steps if step.get("uses", "").startswith("gitleaks/gitleaks-action@")]
+    assert len(actions) == 1, actions
+    given = {name for name in triggers if evaluate(actions[0]["if"], {"event_name": name, "event": {}})}
+    assert given and given <= GITLEAKS_ACTION_EVENTS, given - GITLEAKS_ACTION_EVENTS
+
+
+def test_gitleaks_scan_refuses_a_download_with_another_hash(tmp_path: Path) -> None:
     """The live run of this script, with the real release, is e2e/test_kit_gitleaks_live.py."""
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
@@ -205,7 +239,7 @@ def test_first_push_scan_refuses_a_download_with_another_hash(tmp_path: Path) ->
         (bin_dir / tool).write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
         (bin_dir / tool).chmod(0o755)
     result = subprocess.run(
-        ["bash", "-e", "-c", _security_scan_script("gitleaks", "scan first push")],
+        ["bash", "-e", "-c", _security_scan_script("gitleaks", "scan first push or merge queue")],
         env={"PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "RUNNER_TEMP": str(tmp_path), "SHA256": "0" * 64},
         capture_output=True,
         text=True,

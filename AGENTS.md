@@ -135,8 +135,8 @@ and fails on a violation of each rule in the kit's policy, or on a Rego error;
 and `security-scan.yml`'s trivy-fs scan, run through the action it pins, passes a pod
 with only MEDIUM and LOW findings, fails one with a HIGH finding, and skips no rule for
 needing a newer Trivy;
-and the step of that workflow's `gitleaks` job that scans a new repo's first push passes two
-clean commits and fails on a secret in any commit;
+and the step of that workflow's `gitleaks` job that scans a new repo's first push and a merge
+queue's commits passes two clean commits and fails on a secret in any commit;
 and every check in the kit's `.pre-commit-config.yaml`, checkov included, passes on
 a repo holding only the installed kit files;
 and the Falco release the kit installs validates the kit's rules file and loads

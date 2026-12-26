@@ -96,18 +96,20 @@ jobs:
       # The action scans from the parent of the first pushed commit. The first commit
       # in a new repo has no parent, so git refuses the range and nothing is scanned.
       # The push that creates main gets this scan of its whole history instead.
-      - name: scan first push
-        if: github.event.created
+      # The action also refuses a merge queue's event, so this scans the queued commits.
+      - name: scan first push or merge queue
+        if: github.event.created || github.event_name == 'merge_group'
         env:
+          BASE_SHA: ${{ github.event.merge_group.base_sha }} # empty on a push
           SHA256: 9991e0b2903da4c8f6122b5c3186448b927a5da4deef1fe45271c3793f4ee29c
         run: |
           cd "$RUNNER_TEMP"
           curl -sSfL -o gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
           echo "$SHA256  gitleaks.tar.gz" | sha256sum -c -
           tar -xzf gitleaks.tar.gz gitleaks
-          ./gitleaks git --redact -v --log-level=debug --log-opts="$GITHUB_SHA" "$GITHUB_WORKSPACE"
+          ./gitleaks git --redact -v --log-level=debug --log-opts="${BASE_SHA:+$BASE_SHA..}$GITHUB_SHA" "$GITHUB_WORKSPACE"
       - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9
-        if: ${{ !github.event.created }}
+        if: ${{ !(github.event.created || github.event_name == 'merge_group') }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # The action asks for a license key in an organization's repo, and only there.
