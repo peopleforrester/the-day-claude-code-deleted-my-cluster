@@ -135,8 +135,9 @@ copies the Terraform file, changes the repository name and nothing else, and run
 the guide's `terraform apply`, answering `yes`. It checks that the command exits 0, that
 `main` then has the file's rules and required checks, that `evaluate.sh` reports PASS
 for branch protection with no classic protection there (#82), and that a pull request
-matches each required check to the job of that name, finished and passed. It has not
-yet been run to a pass (#78).
+matches each required check to the job of that name, finished and passed. It passed on
+GitHub on 2026-12-25, on a private repo, before it had the `evaluate.sh` check, which was
+then run by hand on the same repo (`decisions.md`, #78).
 
 ## Adding tests
 

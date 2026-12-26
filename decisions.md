@@ -1525,3 +1525,24 @@ the path for every one.
 51740802560. It had five tests then.
 
 No dependency was added.
+
+## 2026-12-26 · The kit's Terraform ruleset applies on GitHub (#78)
+
+This corrects "It has not run yet" in the #78 entry above, and "The kit's own ruleset has
+not been applied to a repo yet" in the #82 entry.
+
+**`e2e_github/test_ruleset_live.py` passed at `db452db` on 2026-12-25,** on a new private
+repo under a personal account. The guide's `terraform apply` exited 0 with only the repository name edited, and `main`
+then had the file's five rules. A pull request matched `checkov`, `trivy-fs`, `gitleaks`,
+`kube-linter`, `kyverno` and `title` each to the job of that name, and all six passed.
+The ruleset and the workflows it requires have not changed since.
+
+**The suite gained its `evaluate.sh` test after that run (#82).** The script was run by hand
+against the same repo on 2026-12-26. GitHub answered 404 for classic protection there, and
+the script scored branch protection PASS on the ruleset alone. The suite has not been run
+again, because it needs another new repo.
+
+**No merge was tested.** The pull request waits for the review the ruleset asks for, which
+its author cannot give. A public repo and an organization's repo have not been tried either.
+
+No dependency was added.

@@ -164,7 +164,8 @@ be skipped on a private one, so give it a private repo without Code Security. Pa
 It runs `terraform apply` on the kit's ruleset, checks that `evaluate.sh` passes branch
 protection, opens a pull request, and checks that GitHub matched all six required
 checks to the jobs that ran and that each passed. It
-needs `terraform` too, and has not yet been run to a pass (`decisions.md`, #78).
+needs `terraform` too, and passed at `db452db` on a private repo, before it had the
+`evaluate.sh` check (`decisions.md`, #78).
 Both push and change settings, so each
 refuses a repo that has any commit, and nothing runs them on a schedule. They need
 `gh` signed in as the repo's admin and git over SSH, which a dispatched run does

@@ -165,7 +165,8 @@ mails on every Monday's run.
   been run to a pass.
 - GitHub, Path B: `KIT_EMPTY_TERRAFORM_REPO=owner/name uv run pytest -q -rP
   e2e_github/test_ruleset_live.py`, by hand on another empty repo, with `terraform`.
-  It has not yet been run to a pass (#78).
+  It passed on GitHub on 2026-12-25, at `db452db`, before it had its `evaluate.sh`
+  check (#78, `decisions.md`).
 - CI: `.github/workflows/falco-rootful.yml` alone (#75). It runs the rootful suite
   on a GitHub-hosted `ubuntu-24.04` runner weekly, by hand, and when what the suite
   tests changes on `staging` or `main`. The Test and E2E commands have no workflow.
@@ -473,8 +474,8 @@ mails on every Monday's run.
   `policy-check.yml` runs on every pull request so that `kyverno` always reports
   (#78). The rules that locked out every merge are gone, and signed commits and the merge
   queue are commented out. `START_HERE.md` says which repos Path B works on.
-  `e2e_github/test_ruleset_live.py` applies it to an empty repo; its first run is
-  asked for from #78 (`decisions.md`)
+  `e2e_github/test_ruleset_live.py` applies it to an empty repo, and passed on a
+  private one the same day (`decisions.md`)
 - 2026-12-25 the kit's Kyverno policy 02 covers the Docker and containerd sockets
   under `/run` as well as `/var/run`, and containerd's directory with everything
   below it (#80). Falco's exemption gained `/run/containerd`, writable, because its
