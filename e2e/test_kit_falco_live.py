@@ -7,6 +7,7 @@ from collections.abc import Iterator
 
 import pytest
 from e2e.kit_cluster import Cluster, kit_cluster
+from e2e.kit_falco import PROBE_OFF
 from e2e.kit_falco_cluster import (
     assert_falco_comes_back,
     assert_kit_rules_loaded,
@@ -15,10 +16,6 @@ from e2e.kit_falco_cluster import (
     install_beside_policies,
     loaded_rules,
 )
-
-# This suite's hosts run rootless podman, where Falco's eBPF probe cannot load and Falco exits.
-# Falco then sees no system calls, so nothing here says a rule fires: e2e_rootful/ keeps the probe.
-PROBE_OFF = " --set 'extra.args={-o,engine.kind=nodriver}'"
 
 
 @pytest.fixture(scope="module")

@@ -18,6 +18,9 @@ VALUES = LAYER_2 / "falco" / "values.yaml"
 RULES = LAYER_2 / "falco" / "falco-rules-ai-agent.yaml"
 
 HELM_FALCO = re.compile(r"helm (?:upgrade --install|install) falco falcosecurity/falco ")
+# Turns Falco's kernel probe off. The E2E suite's hosts run rootless podman, where the probe cannot
+# load and Falco exits. Falco then sees no system calls, so no rule fires: e2e_rootful/ keeps the probe.
+PROBE_OFF = " --set 'extra.args={-o,engine.kind=nodriver}'"
 
 
 def shell_lines(text: str) -> list[str]:
@@ -41,12 +44,19 @@ def chart_version() -> str:
     return option(falco_install(README), "--version")
 
 
+def with_helm_options(script: str, extra: str) -> str:
+    """A script with `extra` added to the end of its Falco install command."""
+    lines = shell_lines(script)
+    assert sum(bool(HELM_FALCO.match(line)) for line in lines) == 1, script
+    return "\n".join(line + extra if HELM_FALCO.match(line) else line for line in lines)
+
+
 def readme_falco_steps() -> str:
     """The Falco lines of the README's install block, as a script to run from its directory."""
-    block = re.search(r"\*\*One-time install of Kyverno \+ Falco:\*\*\n\n```bash\n(.*?)```", README.read_text(encoding="utf-8"), re.S)
+    block = re.search(r"\*\*1\. Install Kyverno and Falco:\*\*\n\n```bash\n(.*?)```", README.read_text(encoding="utf-8"), re.S)
     assert block, "the README's install block has moved"
     steps = [line for line in shell_lines(block.group(1)) if "falco" in line]
-    assert [step.split()[:2] for step in steps] == [["helm", "repo"], ["kubectl", "create"], ["helm", "upgrade"]], steps
+    assert [step.split()[:2] for step in steps] == [["helm", "repo"], ["helm", "upgrade"], ["kubectl", "-n"]], steps
     return "\n".join(steps)
 
 

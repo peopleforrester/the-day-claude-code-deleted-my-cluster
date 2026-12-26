@@ -1,5 +1,6 @@
 # Block DELETE/UPDATE of cluster-critical namespaces.
-# This policy alone would have stopped the first `kubectl delete ns kube-system` of the incident.
+# Kubernetes itself refuses to delete kube-system, kube-public and default. This policy refuses
+# to delete the rest, and to change any of them.
 #
 # The API server evaluates this one itself, from the ValidatingAdmissionPolicy that Kyverno
 # generates (vpol-protect-system-namespaces). Under the chart defaults Kyverno's own webhook

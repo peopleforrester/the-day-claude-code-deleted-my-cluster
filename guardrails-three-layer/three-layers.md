@@ -142,16 +142,18 @@ server never saw. You need both because the incident playbook has actions
 in both domains: `kubectl delete ns kube-system` is admission-time;
 `kubeadm reset` on a node is runtime.
 
-### Kyverno ClusterPolicies: admission-time blocks
+### Kyverno policies: admission-time blocks
 
 The full policies live in [`./layer-2-kubernetes/kyverno/`](./layer-2-kubernetes/kyverno/).
-All six follow the same shape, match, exclude, validate-deny.
+The five files hold six `ValidatingPolicy` objects, and each one matches a request,
+applies its exemptions and validates the rest.
 
 - **`01-protect-system-namespaces.yaml`**: blocks DELETE/UPDATE of
-  `kube-system`, `kube-public`, `default`, `kyverno`, `argocd`,
-  `flux-system`, `cert-manager`, `ingress-nginx`, `monitoring`, `falco`,
-  `gatekeeper-system`. This policy alone would have stopped the first
-  `kubectl delete ns kube-system` of the incident.
+  `kube-system`, `kube-public`, `kube-node-lease`, `default`, `kyverno`,
+  `argocd`, `flux-system`, `cert-manager`, `ingress-nginx`, `monitoring`,
+  `falco`, `gatekeeper-system`. Kubernetes itself refuses to delete `kube-system`,
+  `kube-public` and `default`. This policy refuses the rest, and any change to
+  all of them.
 - **`02-disallow-sensitive-hostpaths.yaml`**: blocks pods mounting
   `/var/lib/etcd`, `/etc/netplan`, `/etc/kubernetes`, `/`, `/proc`,
   `/sys`, container-runtime sockets. Directly addresses the incident
@@ -466,9 +468,9 @@ push. By lunch you have client hooks, required checks, and no more
 force-pushes to `main`. Drop `.claude/settings.json` and the hooks
 directory into your working repos; by early afternoon Claude cannot
 `rm -rf` or delete `kube-system` from any machine running those settings.
-Apply the Kyverno policies to a staging cluster in
-`validationFailureAction: Audit` mode, watch the PolicyReports for a week,
-then flip to `Enforce`. Install Falco with the AI-agent ruleset at
+Apply the Kyverno policies to a staging cluster as they ship, in audit mode,
+watch what they would refuse for a week, then set `validationActions` to
+`[Deny]`. Install Falco with the AI-agent ruleset at
 `NOTICE` priority, baseline the noise, promote to `WARNING`/`CRITICAL`
 after tuning. The full three-layer posture is a month of work; the 80%
 posture is an afternoon.

@@ -419,9 +419,15 @@ mails on every Monday's run.
   Kyverno 1.20.0, still in audit mode (#66). The API server evaluates 01 and 04
   itself, because chart defaults keep Kyverno's webhook away from `kube-system`.
   `e2e/test_kit_layer2_live.py` proves each one on a kind cluster, and
-  `policy-check.yml` runs CLI v1.20.0 and fails when it does. The kit's install
-  docs still show the `validationFailureAction` steps, which no longer match the
-  files; #68 owns them (`decisions.md`).
+  `policy-check.yml` runs CLI v1.20.0 and fails when it does (`decisions.md`)
+- 2026-12-26 the kit's Layer 2 can be followed from an empty cluster to enforced
+  policies (#68). `START_HERE.md`, the Layer 2 README and `install-layer-2.sh` name
+  one set of versions (Kubernetes 1.37.0, Kyverno 1.20.0, Falco 0.45.2) and give the
+  same commands, the enforce step edits `validationActions`, and each verify step
+  quotes what audit and enforce mode show and who answers.
+  `e2e/test_kit_layer2_live.py` runs all of it but the step that needs Falco's kernel
+  probe. That one is in `e2e_rootful/`, whose first run with it follows the push to
+  `staging` (`decisions.md`)
 - 2026-12-25 the kit's Falco install loads the kit's rules and runs beside the
   enforced policies (#67): chart 9.2.2, rules passed with `--set-file`,
   capabilities in place of a privileged container, and one narrow exemption in

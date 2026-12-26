@@ -122,25 +122,28 @@ if command -v kubectl >/dev/null 2>&1; then
             pods_ready="$(kubectl -n kyverno get pods --no-headers 2>/dev/null | awk '$3=="Running"' | wc -l | tr -d ' ')"
             check l2 "Kyverno installed and running" ok "${pods_ready} running pod(s)"
         else
-            check l2 "Kyverno installed and running" fail "helm install kyverno kyverno/kyverno -n kyverno"
+            check l2 "Kyverno installed and running" fail "chart 3.10.0 (Kyverno 1.20.0): see layer-2-kubernetes/README.md, Install"
         fi
 
-        if kubectl get clusterpolicies >/dev/null 2>&1; then
-            cp_count="$(kubectl get clusterpolicies --no-headers 2>/dev/null | wc -l | tr -d ' ')"
-            if [[ "${cp_count}" -gt 0 ]]; then
-                check l2 "Kyverno ClusterPolicies applied" ok "${cp_count} policy(ies)"
+        # One line per policy, holding its actions: ["Audit"] or ["Deny"].
+        if actions="$(kubectl get validatingpolicies.policies.kyverno.io \
+            -o jsonpath='{range .items[*]}{.spec.validationActions}{"\n"}{end}' 2>/dev/null)"; then
+            if [[ -n "${actions}" ]]; then
+                vpol_count="$(wc -l <<< "${actions}" | tr -d ' ')"
+                deny_count="$(grep -c Deny <<< "${actions}" || true)"
+                check l2 "Kyverno policies applied" ok "${vpol_count} policy(ies), ${deny_count} enforcing"
             else
-                check l2 "Kyverno ClusterPolicies applied" fail "kubectl apply -f layer-2-kubernetes/kyverno/"
+                check l2 "Kyverno policies applied" fail "kubectl apply -f layer-2-kubernetes/kyverno/"
             fi
         else
-            check l2 "Kyverno ClusterPolicies applied" fail "Kyverno CRDs not present"
+            check l2 "Kyverno policies applied" fail "Kyverno's policies.kyverno.io CRDs not present"
         fi
 
         if kubectl get ns falco >/dev/null 2>&1 \
             || grep -qi falco <<< "$(kubectl get ds -A 2>/dev/null || true)"; then
             check l2 "Falco installed" ok
         else
-            check l2 "Falco installed" fail "helm install falco falcosecurity/falco -n falco"
+            check l2 "Falco installed" fail "chart 9.2.2 (Falco 0.45.2): see layer-2-kubernetes/README.md, Install"
         fi
 
         namespaces="$(kubectl get ns 2>/dev/null || true)"

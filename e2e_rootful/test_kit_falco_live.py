@@ -14,7 +14,7 @@ from collections.abc import Callable, Iterator
 import pytest
 import yaml
 from e2e.kit_cluster import Cluster, container, kit_cluster, pod, pod_spec, require_tools, wait_until
-from e2e.kit_falco import RULES
+from e2e.kit_falco import README, RULES
 from e2e.kit_falco_cluster import (
     RULE,
     assert_falco_comes_back,
@@ -26,6 +26,7 @@ from e2e.kit_falco_cluster import (
     loaded_rules,
     saying_what_falco_said,
 )
+from e2e.kit_layer2_docs import TRIP, verify_steps
 
 SOCKET_RULE = "Container Runtime Socket Accessed From Container"
 SOCKET_LIST = "ai_agent_container_runtime_sockets"
@@ -55,10 +56,47 @@ def loaded(cluster: Cluster) -> set[str]:
     return loaded_rules(cluster)
 
 
+def documented_trip(cluster: Cluster) -> str:
+    """What the README's last verify step prints, run as written but for a marker of its own.
+
+    Falco's pod turns Ready before its probe is attached, so one early run can go unseen.
+    """
+    step = verify_steps()[TRIP]
+    marker = f"falco-check-{uuid.uuid4().hex}"
+    script = step.script.replace("falco-check-1", marker)
+    assert script.count(marker) == 2, step.script
+    seen: list[str] = []
+
+    def shown() -> bool:
+        result = cluster.script(script, README.parent, HOME=str(cluster.workdir))
+        seen.append(result.stdout + result.stderr)
+        return marker in result.stdout
+
+    with saying_what_falco_said(cluster):
+        wait_until(f"the README's step showing {marker}", shown)
+    return seen[-1].replace(marker, "falco-check-1")
+
+
 @pytest.fixture(scope="module")
-def beside_enforced(cluster: Cluster, loaded: set[str]) -> Cluster:
+def tripped_in_audit(cluster: Cluster, loaded: set[str]) -> str:
+    return documented_trip(cluster)
+
+
+@pytest.fixture(scope="module")
+def beside_enforced(cluster: Cluster, loaded: set[str], tripped_in_audit: str) -> Cluster:
     enforce(cluster)
     return cluster
+
+
+def test_the_readmes_falco_step_shows_its_text_in_audit_mode(tripped_in_audit: str) -> None:
+    assert verify_steps()[TRIP].audit.quote in tripped_in_audit
+    assert "cmd=kubeadm reset falco-check-1" in tripped_in_audit
+
+
+def test_the_readmes_falco_step_shows_its_text_in_enforce_mode(beside_enforced: Cluster) -> None:
+    said = documented_trip(beside_enforced)
+    assert verify_steps()[TRIP].enforce.quote in said
+    assert "cmd=kubeadm reset falco-check-1" in said
 
 
 def on_the_host(cluster: Cluster, marker: str) -> None:

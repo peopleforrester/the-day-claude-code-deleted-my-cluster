@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -26,6 +27,9 @@ def run_live_test(
     """One live test with only these stubs on PATH, each printing `says` and exiting as told, and every call they got."""
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
+    bash = shutil.which("bash")
+    assert bash, "bash is what the suites run the kit's documented commands with"
+    (bin_dir / "bash").symlink_to(bash)
     calls = tmp_path / "calls"
     calls.touch()
     for tool, exit_code in tools.items():

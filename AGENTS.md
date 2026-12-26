@@ -123,9 +123,12 @@ version comment's tag names on GitHub; and
 llm-coding-workflow helper, on that repo's `staging` and at the commit its
 header names, apart from its header comment; and scripts-knowledge's live
 `sk-tmp-check`, run at the repo root, prints no "a system tempdir path"
-finding; and the kit's five Kyverno files, applied to a kind cluster the suite
-creates and deletes with a kubeconfig of its own, are accepted by Kyverno
-1.20.0, refuse their bad cases once set to `Deny`, admit every pod of the
+finding; and `START_HERE.md`'s Layer 2 commands, run on an empty kind cluster the suite
+creates and deletes with a kubeconfig of its own, install Kyverno, Falco (with its
+kernel probe turned off) and everything the kit applies, at the versions the documents
+name, and its enforce step puts the policies in `Deny`; every verify step in the kit's
+Layer 2 README but the last shows the text it quotes in audit and in enforce mode;
+the five Kyverno files refuse their bad cases once enforced, admit every pod of the
 documented Falco install, and load in the CLI release `policy-check.yml` pins;
 and that workflow's conftest job, on the release it pins, passes a clean manifest
 and fails on a violation of each rule in the kit's policy, or on a Rego error;
@@ -146,7 +149,8 @@ which are private, and fails when any is missing.
 `e2e_rootful/` is a third suite: `uv run pytest -q e2e_rootful`. It installs
 Falco as the kit's README says on a kind cluster beside the enforced policies
 with its kernel probe on, and checks that the `kubeadm reset` rule fires and that the
-runtime socket rule fires on a connection to each path the kit lists (#87). Falco's
+runtime socket rule fires on a connection to each path the kit lists (#87). It also runs
+the README's last Layer 2 verify step, the one that needs the probe, in both modes (#68). Falco's
 eBPF probe needs rootful Docker, and the dispatcher's hosts run rootless podman,
 so the E2E command leaves this suite out. `.github/workflows/falco-rootful.yml`
 runs it on a GitHub-hosted runner every Monday, by hand, and on a push to

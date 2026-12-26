@@ -89,9 +89,9 @@ guardrails-three-layer/
 | `layer-2-kubernetes/falco/values.yaml`                         | `REPLACE_WITH_SLACK_WEBHOOK_URL`, `REPLACE_WITH_PAGERDUTY_INTEGRATION_KEY` |
 
 **Start in audit mode, not enforce mode.** Every Kyverno policy ships with
-`validationFailureAction: Audit` on purpose. Watch PolicyReports for a
-week, confirm zero false positives, then flip to `Enforce`. The one-liner
-is in [START_HERE.md](./START_HERE.md) under "Later this week: Layer 2".
+`validationActions: [Audit]` on purpose. Watch what they would refuse for a
+week, confirm zero false positives, then change it to `[Deny]`. The commands
+are in [START_HERE.md](./START_HERE.md) under "Later this week: Layer 2".
 
 ---
 

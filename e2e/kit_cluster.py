@@ -1,4 +1,4 @@
-# ABOUTME: The kind cluster with Kyverno that the kit's live tests share, and the pods they send to it.
+# ABOUTME: The kind clusters the kit's live tests make, empty or with Kyverno on it, and the pods they send to them.
 # ABOUTME: Fails, never skips, when docker, kind, kubectl or helm is missing; always deletes its cluster (#66, #67).
 
 from __future__ import annotations
@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 from e2e.kit_falco import helm_env
+from e2e.kit_layer2_docs import readme_kyverno_steps
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 KIT = REPO_ROOT / "guardrails-three-layer"
@@ -23,8 +24,8 @@ LAYER_2 = KIT / "layer-2-kubernetes"
 POLICY_DIR = LAYER_2 / "kyverno"
 
 TOOLS = ("docker", "kind", "kubectl", "helm")
-CHART_REPO = "https://kyverno.github.io/kyverno/"
-CHART_VERSION = "3.10.0"  # Kyverno 1.20.0
+# The Kubernetes the kit's documents name, from the images kind 0.33.0's release notes list.
+NODE_IMAGE = "kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5"
 
 Result = subprocess.CompletedProcess[str]
 
@@ -63,13 +64,27 @@ class Cluster:
         stdin = None if objects is None else json.dumps({"apiVersion": "v1", "kind": "List", "items": objects})
         return self.run("kubectl", *args, stdin=stdin)
 
+    def script(self, script: str, cwd: Path, timeout: int = 60, **env: str) -> Result:
+        """A documented block of commands, stopping at the first that fails."""
+        return subprocess.run(
+            ["bash", "-e", "-c", script],
+            env={**self.env, **env},
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+        )
+
+    def must_script(self, script: str, cwd: Path, timeout: int = 60) -> str:
+        result = self.script(script, cwd, timeout)
+        assert result.returncode == 0, f"{script}\nexited {result.returncode}:\n{result.stdout}{result.stderr}"
+        return result.stdout
+
     def create(self) -> None:
-        self.must("kind", "create", "cluster", "--name", self.name, "--kubeconfig", str(self.kubeconfig), timeout=600)
-        # Helm 4.2.1's default wait sat out its whole timeout before the chart's first hook.
         self.must(
-            *("helm", "install", "kyverno", "kyverno", "--repo", CHART_REPO, "--version", CHART_VERSION),
-            *("--namespace", "kyverno", "--create-namespace", "--wait=legacy", "--timeout", "5m"),
-            timeout=360,
+            *("kind", "create", "cluster", "--name", self.name, "--image", NODE_IMAGE),
+            *("--kubeconfig", str(self.kubeconfig)),
+            timeout=600,
         )
 
     def delete(self) -> None:
@@ -77,8 +92,8 @@ class Cluster:
 
 
 @contextmanager
-def kit_cluster() -> Iterator[Cluster]:
-    """A kind cluster with Kyverno on it, deleted on the way out whatever happened."""
+def empty_cluster() -> Iterator[Cluster]:
+    """A kind cluster with nothing installed, deleted on the way out whatever happened."""
     require_tools()
     (REPO_ROOT / "tmp").mkdir(exist_ok=True)
     workdir = Path(tempfile.mkdtemp(prefix="kit-layer2-", dir=REPO_ROOT / "tmp"))
@@ -91,6 +106,14 @@ def kit_cluster() -> Iterator[Cluster]:
             made.delete()
         finally:
             shutil.rmtree(workdir)
+
+
+@contextmanager
+def kit_cluster() -> Iterator[Cluster]:
+    """A kind cluster with Kyverno on it, installed by the README's commands."""
+    with empty_cluster() as made:
+        made.must_script(readme_kyverno_steps(), LAYER_2, timeout=420)
+        yield made
 
 
 def container(image: str = "example.invalid/none", **security: object) -> dict:

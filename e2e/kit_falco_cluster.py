@@ -5,12 +5,11 @@ from __future__ import annotations
 
 import json
 import re
-import subprocess
 from collections.abc import Iterator
 from contextlib import contextmanager
 
 from e2e.kit_cluster import LAYER_2, POLICY_DIR, Cluster, container, pod, pod_spec, wait_until
-from e2e.kit_falco import RULES, readme_falco_steps, readme_rules
+from e2e.kit_falco import RULES, readme_falco_steps, readme_rules, with_helm_options
 
 VAP = LAYER_2 / "vap" / "deny-privileged.yaml"
 RULE = "AI Agent Ran kubeadm reset"
@@ -19,9 +18,9 @@ FALCO = ("-l", "app.kubernetes.io/name=falco", "-c", "falco")
 RULES_DOWNLOAD = ("-l", "app.kubernetes.io/name=falco", "-c", "falcoctl-artifact-install")
 
 
-def falco_pods(cluster: Cluster) -> dict[str, bool]:
-    """Every pod of the release, by UID, and whether it is Ready. Pods on their way out are left out."""
-    items = json.loads(cluster.must("kubectl", "-n", "falco", "get", "pods", "-o", "json"))["items"]
+def ready_pods(cluster: Cluster, namespace: str = "falco") -> dict[str, bool]:
+    """Every pod of the release in a namespace, by UID, and whether it is Ready. Pods on their way out are left out."""
+    items = json.loads(cluster.must("kubectl", "-n", namespace, "get", "pods", "-o", "json"))["items"]
     return {
         item["metadata"]["uid"]: any(
             condition["type"] == "Ready" and condition["status"] == "True"
@@ -59,24 +58,15 @@ def saying_what_falco_said(cluster: Cluster) -> Iterator[None]:
 
 
 def install_beside_policies(cluster: Cluster, extra: str = "") -> None:
-    """The policies and the VAP as install-layer-2.sh applies them, then the README's Falco steps.
+    """The policies and the VAP as the kit's documents apply them, then the README's Falco steps.
 
     `extra` is added to the end of the README's `helm` command.
     """
     wait_until("applying the policies", lambda: cluster.kubectl("apply", "-f", str(POLICY_DIR)).returncode == 0)
     cluster.must("kubectl", "apply", "-f", str(VAP))
-    steps = subprocess.run(
-        ["bash", "-e", "-c", readme_falco_steps() + extra],
-        env=cluster.env,
-        cwd=LAYER_2,
-        capture_output=True,
-        text=True,
-        timeout=120,
-    )
-    assert steps.returncode == 0, steps.stdout + steps.stderr
     with saying_what_falco_said(cluster):
-        cluster.must("kubectl", "-n", "falco", "rollout", "status", "daemonset/falco", "--timeout=5m", timeout=310)
-        wait_until("every pod of the release being Ready", lambda: all(falco_pods(cluster).values()), 300)
+        cluster.must_script(with_helm_options(readme_falco_steps(), extra), LAYER_2, timeout=420)
+        wait_until("every pod of the release being Ready", lambda: all(ready_pods(cluster).values()), 300)
 
 
 def loaded_rules(cluster: Cluster) -> set[str]:
@@ -113,12 +103,12 @@ def assert_kit_rules_loaded(cluster: Cluster, loaded: set[str]) -> None:
 
 
 def assert_falco_comes_back(cluster: Cluster) -> None:
-    before = falco_pods(cluster)
+    before = ready_pods(cluster)
     assert len(before) >= 6, before
     cluster.must("kubectl", "-n", "falco", "delete", "pods", "--all", "--timeout=2m", timeout=130)
 
     def back() -> bool:
-        now = falco_pods(cluster)
+        now = ready_pods(cluster)
         return len(now) == len(before) and all(now.values()) and not now.keys() & before.keys()
 
     with saying_what_falco_said(cluster):

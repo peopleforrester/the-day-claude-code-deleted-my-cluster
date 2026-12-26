@@ -190,40 +190,70 @@ Layer 2 requires cluster infrastructure (Kyverno controller, Falco DaemonSet,
 ~1–2 GiB RAM per replica, three replicas for HA). Plan it on Friday, deploy
 it next week.
 
-Start with Kyverno in `validationFailureAction: Audit` mode for one week,
-read the PolicyReports, then flip to `Enforce`:
+Tested on Kubernetes 1.37.0, with Kyverno 1.20.0 (chart 3.10.0) and Falco 0.45.2
+(chart 9.2.2).
+
+Install Kyverno and Falco:
 
 ```bash
-# install Kyverno
 helm repo add kyverno https://kyverno.github.io/kyverno/
-helm install kyverno kyverno/kyverno -n kyverno --create-namespace \
-  --set replicaCount=3
-
-# apply the policies in Audit mode first
-kubectl apply -f /tmp/three-layers/guardrails-three-layer/layer-2-kubernetes/kyverno/
-
-# watch what would have been blocked
-kubectl get policyreports -A
-kubectl get clusterpolicyreports
-
-# after a week: flip every policy to Enforce
-sed -i 's/validationFailureAction: Audit/validationFailureAction: Enforce/' \
-  /tmp/three-layers/guardrails-three-layer/layer-2-kubernetes/kyverno/*.yaml
-kubectl apply -f /tmp/three-layers/guardrails-three-layer/layer-2-kubernetes/kyverno/
-```
-
-Falco comes next:
-
-```bash
 helm repo add falcosecurity https://falcosecurity.github.io/charts
-helm install falco falcosecurity/falco -n falco --create-namespace --version 9.2.2 \
+helm repo update
+
+helm upgrade --install kyverno kyverno/kyverno -n kyverno --create-namespace --version 3.10.0 \
+  --set admissionController.replicas=3 \
+  --set admissionController.container.resources.limits.memory=1Gi
+kubectl -n kyverno wait --for=condition=Available deployment --all --timeout=5m
+
+helm upgrade --install falco falcosecurity/falco -n falco --create-namespace --version 9.2.2 \
   --values /tmp/three-layers/guardrails-three-layer/layer-2-kubernetes/falco/values.yaml \
   --set-file 'customRules.falco-rules-ai-agent\.yaml=/tmp/three-layers/guardrails-three-layer/layer-2-kubernetes/falco/falco-rules-ai-agent.yaml'
+kubectl -n falco rollout status daemonset/falco --timeout=5m
 ```
 
 The `--set-file` line is what loads the kit's own rules. Leave it out and Falco
 runs with its stock rules alone. Keep the release name and the namespace both
 `falco`: the Kyverno host path policy exempts that service account and no other.
+
+Apply the policies, the backstop, the agent's RBAC and its network policies:
+
+```bash
+kubectl apply -f /tmp/three-layers/guardrails-three-layer/layer-2-kubernetes/kyverno/
+kubectl apply -f /tmp/three-layers/guardrails-three-layer/layer-2-kubernetes/vap/deny-privileged.yaml
+kubectl apply -f /tmp/three-layers/guardrails-three-layer/layer-2-kubernetes/rbac/ai-agent.yaml
+kubectl apply -f /tmp/three-layers/guardrails-three-layer/layer-2-kubernetes/networkpolicies/ai-workspace.yaml
+```
+
+The Kyverno policies ship in audit mode: they record what they would refuse and
+let it through. The ValidatingAdmissionPolicy in `vap/` refuses privileged pods
+from the start. Leave the policies auditing for one week and watch the hits:
+
+```bash
+# 02 and 03: what is on the cluster now and breaks a policy
+kubectl get policyreports -A
+# 02, 03 and 05: each request that would have been refused
+kubectl get events -A --field-selector reason=PolicyViolation
+# 01 and 04: how many requests would have been refused
+kubectl get --raw /metrics | grep 'policy_check_total{enforcement_action="audit".*policy="vpol-'
+```
+
+A delete or an exec makes no PolicyReport and no event, and events expire after an
+hour by default. [Step 3 of the Layer 2 install](./layer-2-kubernetes/README.md#install)
+says where each policy's hits go.
+
+After a week with no false positives, enforce. If `/tmp` has been cleared since,
+clone the kit again first.
+
+```bash
+sed -i.bak 's/validationActions: \[Audit\]/validationActions: [Deny]/' /tmp/three-layers/guardrails-three-layer/layer-2-kubernetes/kyverno/*.yaml
+kubectl apply -f /tmp/three-layers/guardrails-three-layer/layer-2-kubernetes/kyverno/
+kubectl get validatingpolicies.policies.kyverno.io -o custom-columns=NAME:.metadata.name,ACTIONS:.spec.validationActions
+```
+
+The last command shows `[Deny]` beside all six policies.
+
+To see each part of Layer 2 answer, in audit mode and again after you enforce, run
+the [verify steps](./layer-2-kubernetes/README.md#verify).
 
 Full Layer 2 guidance: [layer-2-kubernetes/README.md](./layer-2-kubernetes/README.md)
 

@@ -1,5 +1,5 @@
-# ABOUTME: Applies the kit's five Kyverno files to a kind cluster it creates and shows each one refusing its bad case.
-# ABOUTME: Needs docker, kind, kubectl, helm and the network; fails, never skips, without them (#66).
+# ABOUTME: Runs the kit's documented Layer 2 install, verify and enforce steps on an empty kind cluster, then each policy's cases.
+# ABOUTME: Needs docker, kind, kubectl, helm and the network; fails, never skips, without them (#66, #68).
 
 from __future__ import annotations
 
@@ -10,18 +10,31 @@ import shlex
 import shutil
 import subprocess
 import textwrap
+import time
 from collections.abc import Callable, Iterator
+from pathlib import Path
+from typing import NamedTuple
 
 import pytest
-from e2e.kit_cluster import KIT, LAYER_2, POLICY_DIR, Cluster, Result, container, kit_cluster, pod, pod_spec, wait_until
-from e2e.kit_falco import README, falco_install, readme_falco_steps
+from e2e.kit_cluster import (
+    KIT,
+    LAYER_2,
+    POLICY_DIR,
+    Cluster,
+    Result,
+    container,
+    empty_cluster,
+    pod,
+    pod_spec,
+    wait_until,
+)
+from e2e.kit_falco import PROBE_OFF, README, START_HERE, falco_install, readme_falco_steps, with_helm_options
+from e2e.kit_falco_cluster import ready_pods, saying_what_falco_said
+from e2e.kit_layer2_docs import CLONE_DIR, TRIP, phases, section, verify_steps, versions
 
 VAP = LAYER_2 / "vap" / "deny-privileged.yaml"
 POLICY_CHECK = KIT / "layer-1-git-ci" / ".github" / "workflows" / "policy-check.yml"
 
-KYVERNO_IMAGE_TAG = "v1.20.0"  # what the chart in kit_cluster.py installs
-
-VPOL = "validatingpolicies.policies.kyverno.io"
 NAMESPACES = "protect-system-namespaces"
 HOSTPATHS = "disallow-sensitive-hostpaths"
 PSS = "pss-baseline-ai-guardrails"
@@ -80,6 +93,10 @@ DRY_RUN = "--dry-run=server"
 BREAK_GLASS = ("--as=break-glass-admin", "--as-group=system:masters")
 OTHER_ADMIN = ("--as=someone-else", "--as-group=system:masters")
 
+PRIVILEGED = {"name": "p", "image": "example.invalid/none", "securityContext": {"privileged": True}}
+NO_CONTEXT = {"name": "c", "image": "example.invalid/none"}
+
+
 def controller(kind: str, name: str, spec: dict) -> dict:
     """A pod controller around a pod spec, with no replicas where the kind has them."""
     api_version = {"ReplicationController": "v1", "Job": "batch/v1", "CronJob": "batch/v1"}.get(kind, "apps/v1")
@@ -104,10 +121,51 @@ def controller(kind: str, name: str, spec: dict) -> dict:
     }
 
 
+class Kit(NamedTuple):
+    """The kit as a reader has it: a clone, whose path stands in for the one START_HERE.md names."""
+
+    clone: Path
+
+    @property
+    def root(self) -> Path:
+        return self.clone / KIT.name
+
+    def phase(self, name: str) -> str:
+        """One of START_HERE.md's Layer 2 blocks, which tests/ holds to the README's."""
+        return phases(START_HERE)[name].replace(CLONE_DIR, str(self.clone))
+
+
 @pytest.fixture(scope="module")
 def cluster() -> Iterator[Cluster]:
-    with kit_cluster() as made:
+    with empty_cluster() as made:
         yield made
+
+
+@pytest.fixture(scope="module")
+def kit(cluster: Cluster) -> Kit:
+    """A copy, because the enforce step edits the policy files."""
+    clone = cluster.workdir / "three-layers"
+    shutil.copytree(KIT, clone / KIT.name)
+    return Kit(clone)
+
+
+def run_installer(cluster: Cluster, kit: Kit) -> Result:
+    return cluster.script("echo y | bin/install-layer-2.sh", kit.root)
+
+
+@pytest.fixture(scope="module")
+def without_kyverno(cluster: Cluster, kit: Kit) -> Result:
+    """What install-layer-2.sh does on the empty cluster."""
+    return run_installer(cluster, kit)
+
+
+@pytest.fixture(scope="module")
+def installed(cluster: Cluster, kit: Kit, without_kyverno: Result) -> Cluster:
+    """The empty cluster after START_HERE.md's install and apply blocks, each run once."""
+    with saying_what_falco_said(cluster):
+        cluster.must_script(with_helm_options(kit.phase("install"), PROBE_OFF), kit.clone, timeout=800)
+    cluster.must_script(kit.phase("apply"), kit.clone)
+    return cluster
 
 
 def names_policy(text: str, policy: str) -> bool:
@@ -142,26 +200,119 @@ def bind(cluster: Cluster, kind: str, role: str, *who: str) -> Result:
 
 
 @pytest.fixture(scope="module")
-def shipped(cluster: Cluster) -> dict[str, dict]:
+def shipped(installed: Cluster) -> dict[str, dict]:
     """The files applied as they ship, once Kyverno reports every policy ready."""
-    # Every ValidatingPolicy write goes through Kyverno's own webhook, whose
-    # registration can trail its pods' readiness by a moment.
-    wait_until("applying the files", lambda: cluster.kubectl("apply", "-f", str(POLICY_DIR)).returncode == 0)
-
-    def live() -> dict[str, dict]:
-        items = json.loads(cluster.must("kubectl", "get", "-f", str(POLICY_DIR), "-o", "json"))["items"]
-        return {item["metadata"]["name"]: item for item in items}
 
     def ready(item: dict) -> bool:
         return item.get("status", {}).get("conditionStatus", {}).get("ready") is True
 
-    wait_until("Kyverno reporting the policies ready", lambda: all(ready(item) for item in live().values()))
-    return live()
+    wait_until("Kyverno reporting the policies ready", lambda: all(ready(item) for item in live(installed).values()))
+    return live(installed)
+
+
+def live(cluster: Cluster) -> dict[str, dict]:
+    """The kit's policies as the cluster holds them."""
+    items = json.loads(cluster.must("kubectl", "get", "-f", str(POLICY_DIR), "-o", "json"))["items"]
+    return {item["metadata"]["name"]: item for item in items}
+
+
+class Seen(NamedTuple):
+    """What a reader sees in one mode: each verify step, then evaluate.sh."""
+
+    steps: dict[str, Result]
+    evaluation: str
+
+
+STEPS = verify_steps()
+RUN_HERE = [title for title in STEPS if title != TRIP]
+
+
+def look(cluster: Cluster, kit: Kit, mode: str) -> Seen:
+    """Run the README's verify steps, giving each a moment to show the text it quotes. A test compares the two."""
+    steps = {}
+    for title in RUN_HERE:
+        quote = getattr(STEPS[title], mode).quote
+
+        def shown() -> bool:
+            steps[title] = cluster.script(STEPS[title].script, kit.root / "layer-2-kubernetes")
+            return quote in steps[title].stdout + steps[title].stderr
+
+        deadline = time.monotonic() + 20
+        while not shown() and time.monotonic() < deadline:
+            time.sleep(1)
+    # Outside any git repo, so that evaluate.sh asks GitHub nothing.
+    here = {"GIT_CEILING_DIRECTORIES": str(cluster.workdir.parent), "HOME": str(cluster.workdir)}
+    evaluation = cluster.script(str(kit.root / "bin" / "evaluate.sh"), cluster.workdir, **here)
+    assert evaluation.returncode == 0, evaluation.stderr
+    return Seen(steps, evaluation.stdout)
+
+
+class Hits(NamedTuple):
+    """The policies whose audit-mode hits each of the README's three places showed, and what its block printed."""
+
+    reports: set[str]
+    events: set[str]
+    metric: set[str]
+    block: Result
 
 
 @pytest.fixture(scope="module")
-def enforced(cluster: Cluster, shipped: dict[str, dict]) -> Cluster:
-    """The cluster with every policy set to Deny, once each one has refused something."""
+def installer_again(installed: Cluster, kit: Kit, shipped: dict[str, dict]) -> Result:
+    return run_installer(installed, kit)
+
+
+@pytest.fixture(scope="module")
+def in_audit(installed: Cluster, kit: Kit, shipped: dict[str, dict], installer_again: Result) -> Seen:
+    return look(installed, kit, "audit")
+
+
+@pytest.fixture(scope="module")
+def hits(installed: Cluster, kit: Kit, in_audit: Seen) -> Hits:
+    """Where the verify steps' hits went, with requests that went through beside the dry runs.
+
+    A dry run leaves nothing for a report to be about, so its absence there would say nothing.
+    """
+    installed.must("kubectl", "label", "namespace", "kube-node-lease", "kit-audit-hit=1")
+    binding = ("clusterrolebinding", "kit-real-binding")
+    installed.must("kubectl", "create", *binding, "--clusterrole=cluster-admin", "--user=nobody")
+    deployment = controller("Deployment", "reported", pod_spec(NO_CONTEXT, host_path="/etc/kubernetes"))
+    installed.must("kubectl", "apply", "-f", "-", stdin=json.dumps(deployment))
+
+    def reports(*where: str) -> list[dict]:
+        found = installed.must("kubectl", "get", "policyreports,clusterpolicyreports", *where, "-o", "json")
+        return json.loads(found)["items"]
+
+    # Made last, so its report says the reports controller has had its turn at the other two.
+    wait_until(
+        "the Deployment's report",
+        lambda: any(item.get("scope", {}).get("name") == "reported" for item in reports("-n", "default")),
+        120,
+    )
+    in_reports = {result["policy"] for item in reports("-A") for result in item["results"] if result["result"] == "fail"}
+    events = json.loads(
+        installed.must("kubectl", "get", "events", "-A", "--field-selector", "reason=PolicyViolation", "-o", "json")
+    )["items"]
+    in_events = {name for name in POLICIES for event in events if event["message"].startswith(f"policy {name}/")}
+    counted = re.findall(
+        r'^apiserver_validating_admission_policy_check_total\{enforcement_action="audit".*policy="vpol-([^"]+)"',
+        installed.must("kubectl", "get", "--raw", "/metrics"),
+        re.M,
+    )
+    block = installed.script(kit.phase("watch"), kit.clone)
+    installed.must("kubectl", "delete", *binding)
+    installed.must("kubectl", "delete", "deployment", "reported")
+    return Hits(in_reports, in_events, set(counted), block)
+
+
+class Enforced(NamedTuple):
+    printed: str
+    actions: dict[str, list[str]]
+    seen: Seen
+
+
+@pytest.fixture(scope="module")
+def as_documented(cluster: Cluster, kit: Kit, shipped: dict[str, dict], hits: Hits) -> Enforced:
+    """START_HERE.md's enforce block, once each policy has refused something, and the verify steps after it."""
     missing = [ns for ns in PROTECTED_NAMESPACES if cluster.kubectl("get", "namespace", ns).returncode != 0]
     for namespace in [*missing, "ordinary"]:
         cluster.must("kubectl", "create", "namespace", namespace)
@@ -179,8 +330,7 @@ def enforced(cluster: Cluster, shipped: dict[str, dict]) -> Cluster:
     cluster.must("kubectl", "apply", "-f", "-", stdin=json.dumps(running))
     cluster.must("kubectl", "wait", "--for=condition=Ready", "pod/running", "--timeout=50s")
 
-    patch = json.dumps({"spec": {"validationActions": ["Deny"]}})
-    cluster.must("kubectl", "patch", VPOL, *sorted(shipped), "--type=merge", "-p", patch)
+    printed = cluster.must_script(kit.phase("enforce"), kit.clone)
 
     def apply(spec: dict) -> Result:
         return cluster.kubectl("apply", DRY_RUN, "-f", "-", objects=[pod("canary", spec)])
@@ -188,7 +338,7 @@ def enforced(cluster: Cluster, shipped: dict[str, dict]) -> Cluster:
     canaries: dict[str, Callable[[], Result]] = {
         NAMESPACES: lambda: label(cluster, "monitoring"),
         HOSTPATHS: lambda: apply(pod_spec(host_path="/etc")),
-        PSS: lambda: apply(pod_spec(hostPID=True)),
+        PSS: lambda: apply(pod_spec(container(allowPrivilegeEscalation=True))),  # the VAP has no opinion on this
         PSS_DEBUG: lambda: debug(cluster, "sysadmin"),
         EXEC: lambda: raw_exec(cluster, "kube-public"),
         BINDINGS: lambda: bind(cluster, "clusterrolebinding", "cluster-admin"),
@@ -196,6 +346,20 @@ def enforced(cluster: Cluster, shipped: dict[str, dict]) -> Cluster:
     assert set(canaries) == set(shipped), "a policy in the files has no case here"
     for policy, probe in canaries.items():
         wait_until(f"{policy} enforcing", lambda: names_policy(probe().stderr, policy))
+    actions = {name: item["spec"]["validationActions"] for name, item in live(cluster).items()}
+    return Enforced(printed, actions, look(cluster, kit, "enforce"))
+
+
+@pytest.fixture(scope="module")
+def enforced(cluster: Cluster, as_documented: Enforced) -> Cluster:
+    """The enforced cluster without the VAP, which answers a privileged pod before Kyverno's 03 can."""
+    cluster.must("kubectl", "delete", "-f", str(VAP))
+    privileged = pod("privileged", pod_spec(PRIVILEGED))
+
+    def kyverno_answers() -> bool:
+        return names_policy(cluster.kubectl("apply", DRY_RUN, "-f", "-", objects=[privileged]).stderr, PSS)
+
+    wait_until("the VAP's removal", kyverno_answers)
     return cluster
 
 
@@ -213,12 +377,103 @@ def test_every_object_is_a_policies_kyverno_io_type_that_audits(shipped: dict[st
         assert item["spec"]["validationActions"] == ["Audit"], name
 
 
-def test_kyverno_is_the_version_the_files_are_written_for(cluster: Cluster) -> None:
-    image = cluster.must(
-        *("kubectl", "-n", "kyverno", "get", "deployment", "kyverno-admission-controller"),
-        *("-o", "jsonpath={.spec.template.spec.containers[0].image}"),
-    )
-    assert image.endswith(f":{KYVERNO_IMAGE_TAG}"), image
+# What START_HERE.md and the README tell a reader to do and to look for (#68).
+
+
+def test_the_cluster_runs_the_versions_the_documents_name(installed: Cluster) -> None:
+    named = versions(START_HERE)
+    kubelet = installed.must("kubectl", "get", "nodes", "-o", "jsonpath={.items[*].status.nodeInfo.kubeletVersion}")
+    assert kubelet == f"v{named.kubernetes}"
+    for namespace, workload, tag in (
+        ("kyverno", "deployment/kyverno-admission-controller", f"v{named.kyverno}"),
+        ("falco", "daemonset/falco", named.falco),
+    ):
+        image = "jsonpath={.spec.template.spec.containers[0].image}"
+        assert installed.must("kubectl", "-n", namespace, "get", workload, "-o", image).endswith(f":{tag}")
+
+
+def test_the_documented_commands_install_all_of_layer_2(installed: Cluster) -> None:
+    for namespace in ("kyverno", "falco"):
+        with saying_what_falco_said(installed):
+            wait_until(f"{namespace}'s pods being Ready", lambda: all(ready_pods(installed, namespace).values()), 240)
+    # Three of the admission controller, whose replicas the documents set.
+    assert len(ready_pods(installed, "kyverno")) == 6
+    files = [POLICY_DIR, VAP, LAYER_2 / "rbac", LAYER_2 / "networkpolicies"]
+    found = installed.must("kubectl", "get", "-o", "name", *(arg for path in files for arg in ("-f", str(path))))
+    kinds = [line.split(".")[0].split("/")[0] for line in found.split()]
+    assert {kind: kinds.count(kind) for kind in kinds} == {
+        "validatingpolicy": 6,
+        "validatingadmissionpolicy": 1,
+        "validatingadmissionpolicybinding": 1,
+        "namespace": 1,
+        "serviceaccount": 1,
+        "role": 1,
+        "rolebinding": 1,
+        "clusterrole": 1,
+        "clusterrolebinding": 1,
+        "networkpolicy": 2,
+    }
+
+
+def test_the_installer_stops_on_a_cluster_without_kyverno(without_kyverno: Result) -> None:
+    assert without_kyverno.returncode == 3, without_kyverno.stdout + without_kyverno.stderr
+    assert "Install Kyverno first" in without_kyverno.stderr
+    assert not without_kyverno.stdout.strip(), without_kyverno.stdout
+
+
+def test_the_installer_applies_the_same_files(installer_again: Result) -> None:
+    assert installer_again.returncode == 0, installer_again.stdout + installer_again.stderr
+    assert "Layer 2 core applied." in installer_again.stdout
+
+
+def who_refused(said: str) -> str | None:
+    """How the README names whatever refused this, or None if nothing did."""
+    if 'admission webhook "vpol.validate.kyverno.svc' in said:
+        return "Kyverno's webhook answers"
+    if "ValidatingAdmissionPolicy '" in said or "this namespace may not be deleted" in said:
+        return "The API server answers"
+    return None
+
+
+@pytest.mark.parametrize("mode", ["audit", "enforce"])
+@pytest.mark.parametrize("title", RUN_HERE)
+def test_a_verify_step_shows_what_the_readme_quotes(
+    request: pytest.FixtureRequest, title: str, mode: str
+) -> None:
+    """The step for Falco's probe runs in e2e_rootful/, where the probe can load."""
+    seen = request.getfixturevalue("in_audit") if mode == "audit" else request.getfixturevalue("as_documented").seen
+    result, documented = seen.steps[title], getattr(STEPS[title], mode)
+    said = result.stdout + result.stderr
+    assert documented.quote in said, said
+    who = who_refused(said)
+    assert (result.returncode != 0) == (who is not None), said
+    assert documented.says.startswith((who,) if who else ("Nothing refuses it.", "The command runs", "Falco answers"))
+
+
+def test_audit_mode_hits_go_where_the_readme_says(hits: Hits) -> None:
+    rows = re.findall(r"^\| (0\d), [^|]+ \| (yes|no) \| (yes|no) \| (yes|no) \|$", section(README, "Install"), re.M)
+    policy = {"01": NAMESPACES, "02": HOSTPATHS, "03": PSS, "04": EXEC, "05": BINDINGS}
+    assert [row[0] for row in rows] == list(policy)
+    for number, *places in rows:
+        shown = [policy[number] in place for place in (hits.reports, hits.events, hits.metric)]
+        assert [place == "yes" for place in places] == shown, number
+
+
+def test_the_documented_watch_block_shows_the_hits(hits: Hits) -> None:
+    assert hits.block.returncode == 0, hits.block.stderr
+    for text in ("FAIL", "PolicyViolation", f'policy="vpol-{NAMESPACES}"', f'policy="vpol-{EXEC}"', BINDINGS):
+        assert text in hits.block.stdout, hits.block.stdout
+
+
+def test_the_documented_step_puts_every_policy_in_deny(as_documented: Enforced) -> None:
+    assert as_documented.actions == dict.fromkeys(POLICIES, ["Deny"])
+    assert as_documented.printed.count("[Deny]") == len(POLICIES), as_documented.printed
+
+
+def test_evaluate_counts_the_policies_in_both_modes(in_audit: Seen, as_documented: Enforced) -> None:
+    for seen, enforcing in ((in_audit, 0), (as_documented.seen, len(POLICIES))):
+        [line] = [line for line in seen.evaluation.splitlines() if "Kyverno policies applied" in line]
+        assert "[PASS]" in line and line.endswith(f"{len(POLICIES)} policy(ies), {enforcing} enforcing"), line
 
 
 # 01
@@ -331,8 +586,6 @@ def test_02_and_03_leave_an_unchanged_pod_spec_alone(enforced: Cluster) -> None:
 # 03
 
 
-PRIVILEGED = {"name": "p", "image": "example.invalid/none", "securityContext": {"privileged": True}}
-NO_CONTEXT = {"name": "c", "image": "example.invalid/none"}
 PSS_CASES = {
     "privileged container": (pod_spec(PRIVILEGED), "securityContext.privileged must be false"),
     "privileged init container": (pod_spec(initContainers=[PRIVILEGED]), "securityContext.privileged must be false"),
@@ -501,6 +754,9 @@ def test_every_pod_of_the_documented_falco_install_is_admitted(with_vap: Cluster
         assert done.returncode == 0, done.stderr
     listed = with_vap.must("kubectl", "create", "--dry-run=client", "-o", "json", "-f", "-", stdin=done.stdout)
     objects = [item for item in read_objects(listed) if item["kind"] != "Pod"]  # drops the chart's `helm test` pod
+    for item in objects:
+        if item["kind"] != "ServiceAccount":
+            item["metadata"]["name"] += "-again"  # the install holds the names, and 02 and 03 pass an unchanged spec
 
     accounts = [item for item in objects if item["kind"] == "ServiceAccount"]
     assert_allowed(with_vap.kubectl("apply", "-n", "falco", "-f", "-", objects=accounts))

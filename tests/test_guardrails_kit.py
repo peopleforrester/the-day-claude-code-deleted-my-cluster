@@ -1,5 +1,5 @@
 # ABOUTME: Behavioral tests for the guardrails kit's bin/ scripts, run against a stubbed kubectl and gh.
-# ABOUTME: Covers the checks that once misread on SIGPIPE (#34), and branch protection set by either path of the guide (#82).
+# ABOUTME: Covers checks that misread on SIGPIPE (#34), branch protection by either path (#82), and Kyverno present or absent (#68).
 
 from __future__ import annotations
 
@@ -97,13 +97,13 @@ INSTALL_CASES = """
     "cluster-info") exit 0 ;;
     "config current-context") echo test-ctx ;;
     "config view --minify -o jsonpath="*) echo https://127.0.0.1:6443 ;;
-    "get crd clusterpolicies.kyverno.io") exit 1 ;;
+    "get crd validatingpolicies.policies.kyverno.io") exit "${CRD_EXIT:-0}" ;;
     "api-resources") cat "$OUT/api-resources.txt" || exit; exit "${API_EXIT:-0}" ;;
     "apply -f "*) echo "applied $3" ;;
 """
 
 
-def install_layer_2(tmp_path: Path, listing: str, api_exit: int = 0):
+def install_layer_2(tmp_path: Path, listing: str, api_exit: int = 0, crd_exit: int = 0):
     bindir = stub_kubectl(tmp_path, INSTALL_CASES, {"api-resources": listing})
     return run(
         INSTALL_LAYER_2,
@@ -111,7 +111,7 @@ def install_layer_2(tmp_path: Path, listing: str, api_exit: int = 0):
         cwd=tmp_path,
         home=tmp_path,
         stdin="y\n",
-        env={"API_EXIT": str(api_exit)},
+        env={"API_EXIT": str(api_exit), "CRD_EXIT": str(crd_exit)},
     )
 
 
@@ -137,6 +137,23 @@ def test_install_layer_2_skips_vap_when_the_api_is_absent(tmp_path: Path) -> Non
     assert result.returncode == 0, result.stderr
     assert "deny-privileged.yaml" not in result.stdout
     assert "not available on this API server. Skipping." in result.stdout
+
+
+def test_install_layer_2_applies_every_manifest_when_kyverno_is_there(tmp_path: Path) -> None:
+    result = install_layer_2(tmp_path, API_HEADER + VAP_LINE)
+    assert result.returncode == 0, result.stderr
+    applied = [line.split("/layer-2-kubernetes/")[1] for line in result.stdout.splitlines() if line.startswith("applied ")]
+    assert applied == ["kyverno/", "rbac/ai-agent.yaml", "networkpolicies/ai-workspace.yaml", "vap/deny-privileged.yaml"]
+    assert "Layer 2 core applied." in result.stdout
+
+
+def test_install_layer_2_fails_and_applies_nothing_without_kyverno(tmp_path: Path) -> None:
+    result = install_layer_2(tmp_path, API_HEADER + VAP_LINE, crd_exit=1)
+    assert result.returncode == 3, result.stdout
+    assert "Install Kyverno first" in result.stderr
+    assert "Layer 2 core applied" not in result.stdout
+    calls = (tmp_path / "bin" / "calls.log").read_text().splitlines()
+    assert calls == ["cluster-info", "get crd validatingpolicies.policies.kyverno.io"]
 
 
 # ─── evaluate.sh ───────────────────────────────────────────────────────
@@ -207,6 +224,40 @@ def test_evaluate_reaches_the_cluster_admin_audit(evaluation: str) -> None:
     # Reached only when both the can-i listing and the cluster-admin role
     # read as present.
     assert verdict(evaluation, "cluster-admin bindings audited") == "?"
+
+
+KYVERNO_POLICIES = "Kyverno policies applied"
+
+# Answers for the CRDs on the cluster: the old type's exists on Kyverno 1.20 too, with nothing in it.
+KYVERNO_CASES = """
+    "config current-context") echo test-ctx ;;
+    "cluster-info") exit 0 ;;
+    "get clusterpolicies"*) exit 0 ;;
+    "get validatingpolicies.policies.kyverno.io -o jsonpath="*) cat "$OUT/policies.txt" ;;
+"""
+
+
+@pytest.mark.parametrize(
+    ("policies", "expected", "detail"),
+    [
+        ('["Audit"]\n' * 6, "PASS", "6 policy(ies), 0 enforcing"),
+        ('["Deny"]\n' * 6, "PASS", "6 policy(ies), 6 enforcing"),
+        ('["Deny"]\n["Audit"]\n', "PASS", "2 policy(ies), 1 enforcing"),
+        ("", "MISS", "kubectl apply -f layer-2-kubernetes/kyverno/"),
+        (None, "MISS", "Kyverno's policies.kyverno.io CRDs not present"),
+    ],
+    ids=["audit", "enforced", "mixed", "none-applied", "no-kyverno"],
+)
+def test_evaluate_reads_the_kits_kyverno_policies(
+    tmp_path: Path, policies: str | None, expected: str, detail: str
+) -> None:
+    bindir = stub_kubectl(tmp_path, KYVERNO_CASES, {} if policies is None else {"policies": policies})
+    repo = tmp_path / "repo"
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    result = run(EVALUATE, bindir, cwd=repo, home=tmp_path)
+    assert result.returncode == 0, result.stderr
+    assert verdict(result.stdout, KYVERNO_POLICIES) == expected
+    assert f"] {detail}\n" in result.stdout
 
 
 BRANCH_PROTECTION = "branch protection active on main"

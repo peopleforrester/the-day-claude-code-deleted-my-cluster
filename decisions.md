@@ -1689,3 +1689,66 @@ that rule changes no result today. A HIGH rule with a newer minimum would.
 installs Trivy itself instead of through `setup-trivy`.
 
 No dependency was added.
+
+## 2026-12-26 · The kit's Layer 2 runs from an empty cluster to enforced policies (#68)
+
+Everything here was seen on kind with Kubernetes 1.37.0, Kyverno 1.20.0 (chart 3.10.0) and
+Falco 0.45.2 (chart 9.2.2). Both charts are the newest in their indexes on 2026-12-26, and
+1.37.0 is kind 0.33.0's default node.
+
+**The versions are written in the documents, and the tests read them there.** Each of
+`START_HERE.md`, the Layer 2 README and `install-layer-2.sh` has the same sentence, and
+`tests/test_kit_layer2_docs.py` holds them together. The live suites run the documents' own
+`helm` commands, so they have no chart version of their own. The one number they add is the
+kind node image, now pinned by digest, which the same test compares.
+
+**`replicaCount=3` did nothing.** The Kyverno chart has no such value, and its rendered
+manifests are the same with and without it, so `START_HERE.md` installed one admission
+controller where it meant three. The commands set `admissionController.replicas=3`.
+
+**`START_HERE.md` gives the README's commands, word for word but for the clone path.** The
+live suite runs one document's, and an offline test makes the result true of the other. The
+install now waits for Kyverno before anything is applied, because every policy write goes
+through its webhook.
+
+**Enforcing edits the files.** `sed` on `validationActions`, then `kubectl apply`. A
+`kubectl patch` was rejected, because the next apply of the files would undo it.
+`-i.bak` is there because macOS's `sed` refuses a bare `-i`.
+
+**The API server refuses a privileged pod in both modes,** from the kit's
+ValidatingAdmissionPolicy. It judges its own policies before it calls Kyverno's webhook, so
+Kyverno's 03 never gets to answer that pod. The README shows 03 with a pod that leaves
+`allowPrivilegeEscalation` unset.
+
+**`kubectl delete ns kube-system` is refused by Kubernetes itself,** with nothing installed.
+The README keeps the command and says so. The comment in 01 and the line in
+`three-layers.md` that said this policy alone would have stopped it are corrected.
+
+**The namespace example is `kube-node-lease`, as a server-side dry run.** Every cluster has
+that namespace, policy 01 covers it, and the API server does not protect it. In audit mode
+the real delete would go through, so every example that audit mode allows carries
+`--dry-run=server`, and a test requires it. `monitoring` was rejected, because a reader may
+not have it, and `kyverno`, because losing the flag would remove Kyverno.
+
+**A delete or an exec makes no PolicyReport and no event.** The README's table names the
+place for each policy: reports for 02 and 03, events for 02, 03 and 05, and the API server's
+metric for 01 and 04. The live suite checks all fifteen cells, the empty ones with real
+requests, since a dry run could never have a report.
+
+**`install-layer-2.sh` exits 3 when the `ValidatingPolicy` CRD is missing,** before it asks
+to continue, and applies nothing. `evaluate.sh` counts `ValidatingPolicy` objects and says
+how many enforce. It no longer counts the old type, which Kyverno 1.20 still serves.
+
+**The README's Falco check could not run as written.** In bash, `command -v true` prints
+`true` and no path, so its `cp` failed. It copies `/bin/true` now.
+
+**That step runs in `e2e_rootful/`, in both modes.** It needs Falco's kernel probe, which the
+E2E suite's rootless hosts cannot load. Its first run follows the push to `staging`. The E2E
+suite turns the probe off in the documented Falco command, as `test_kit_falco_live.py` does,
+and runs every other step.
+
+**The live test drops `--wait=legacy`,** which the #66 entry above gives a reason for. The
+documented command passes no `--wait`, returned in 24 seconds here on Helm 4.2.1, and is
+followed by `kubectl wait`.
+
+No dependency was added.
