@@ -114,9 +114,9 @@ No one place shows every hit:
   `validation.policy.admission.k8s.io/validation_failure`.
 - **Events expire,** after one hour by default. Look for 05 more often than weekly, or
   send events to your log store.
-- **The reports list pods in `kube-system` and `kyverno` too.** With the chart's
-  defaults Kyverno's webhook leaves both namespaces alone, so those pods keep
-  running after you enforce.
+- **The reports list pods in `kube-system` and `kyverno` too.** Enforcing does
+  not stop those pods, because the chart's defaults keep Kyverno's webhook out of both
+  namespaces.
 
 **4. After a week with no false positives, enforce:**
 
@@ -133,10 +133,10 @@ unedited copies of the files puts the policies back in audit mode.
 
 ## Verify
 
-Run each step twice: in audit mode after step 2 above, and again once you enforce. The first
+Run each step in audit mode, after step 2 above, and again in enforce mode. The first
 seven change nothing on the cluster. Six are server-side dry runs, which the API
 server judges like the real request and then drops. Keep `--dry-run=server` on
-them: in audit mode the same command without it goes through.
+them, because audit mode lets most of the real requests through.
 
 ### 1. A privileged pod
 
