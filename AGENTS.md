@@ -135,6 +135,8 @@ and fails on a violation of each rule in the kit's policy, or on a Rego error;
 and `security-scan.yml`'s trivy-fs scan, run through the action it pins, passes a pod
 with only MEDIUM and LOW findings, fails one with a HIGH finding, and skips no rule for
 needing a newer Trivy;
+and the step of that workflow's `gitleaks` job that scans a new repo's first push passes two
+clean commits and fails on a secret in any commit;
 and every check in the kit's `.pre-commit-config.yaml`, checkov included, passes on
 a repo holding only the installed kit files;
 and the Falco release the kit installs validates the kit's rules file and loads
@@ -157,11 +159,13 @@ runs it on a GitHub-hosted runner every Monday, by hand, and on a push to
 `staging` or `main` that changes the kit's Layer 2, `e2e/kit_*.py`, the suite or
 the workflow (#75). Nothing else runs the suite. It passes there (`decisions.md`, #75, #87).
 
-`e2e_github/` holds two more suites, one for each path of `START_HERE.md`'s
-branch protection step. Each needs an empty repo of its own. Path A's is
+`e2e_github/` holds three more suites: one for each path of `START_HERE.md`'s
+branch protection step, and one for a first push that holds a secret. Each needs an empty
+repo of its own. Path A's is
 `KIT_EMPTY_GITHUB_REPO=owner/name uv run pytest -q -rP e2e_github/test_branch_protection_live.py`. It follows
 `START_HERE.md` through Path A on that repo, opens a pull request, and checks
-that GitHub matched the required checks to the jobs that ran, that every
+that every `security-scan` job passes on the first push to `main` and `gitleaks` reads each
+of its commits (#91), that GitHub matched the required checks to the jobs that ran, that every
 `security-scan` job passes on the kit's own files, and that `evaluate.sh` passes
 branch protection. A second pull request adds a privileged pod, which `checkov`
 must fail. Results must reach code scanning on a public repo, and the upload must
@@ -171,8 +175,12 @@ It runs `terraform apply` on the kit's ruleset, checks that `evaluate.sh` passes
 protection, opens a pull request, and checks that GitHub matched all six required
 checks to the jobs that ran and that each passed. It
 needs `terraform` too, and last passed at `aeeaf26` on a private repo on 2026-12-26
-(`decisions.md`, #90).
-Both push and change settings, so each
+(`decisions.md`, #90). The third is
+`KIT_EMPTY_SECRET_REPO=owner/name uv run pytest -q -rP e2e_github/test_first_push_secret_live.py`.
+It commits a made-up secret, removes it, makes the first push, and checks that `gitleaks`
+fails and names the commit (#91). It changes no settings. Run it and Path A's after changing
+the `gitleaks` job.
+All three push, and the first two change settings, so each
 refuses a repo that has any commit, and nothing runs them on a schedule. They need
 `gh` signed in as the repo's admin and git over SSH, which a dispatched run does
 not have. Run Path A's on a new private repo, and have Michael run it on a new
@@ -180,7 +188,8 @@ public one, which only he may create, after changing Path A or the kit's
 `security-scan.yml`. Run Path B's on a new repo after changing the
 ruleset or a workflow it requires. They leave each repo behind for its owner to
 delete. Path A's last passed on a private repo on 2026-12-26 and has not yet been run on a
-public one (`decisions.md`, #79, #90).
+public one (`decisions.md`, #79, #90). Its check of the first push and the third suite
+have not run on GitHub yet (#91).
 
 `.github/workflows/kit-code-scanning.yml` shows that the kit's `checkov` job uploads its
 results where GitHub takes them. It covers neither Path A nor the `trivy-fs` upload, so

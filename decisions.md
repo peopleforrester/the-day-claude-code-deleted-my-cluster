@@ -1789,3 +1789,41 @@ same range. The fix is a follow-up.
 he deletes them.
 
 No dependency was added.
+
+## 2026-12-26 · The kit's gitleaks job scans the push that creates main itself (#91)
+
+gitleaks-action reads `<first pushed commit>^..<last>`. A new repo's first commit has no
+parent, so git refuses the range, and the job failed with nothing scanned. v3.0.0 builds the
+same range.
+
+**That one push gets a scan step of its own.** GitHub sets `created` on the push that creates a
+branch, and the workflow runs on pushes to `main` alone. The step downloads gitleaks, checks its
+hash, and scans everything reachable from the pushed commit. The action runs on every other
+event, as before.
+
+**The whole history is scanned.** A reader may push years of commits to a new repo, and
+nothing in CI had read them. The action follows first parents only, so it would miss a
+secret that came in through a merged branch. `e2e/test_kit_gitleaks_live.py` has that case.
+
+**Rejected:**
+
+- Giving the first commit an empty parent with `git replace --graft`, so that the action's range
+  resolves. It is shorter, but keeps the first-parent gap.
+- `BASE_REF`, which the action accepts. It adds the same `^` to that value.
+- Dropping the action. It comments on pull requests, which the command does not.
+
+**Both scans use gitleaks 8.24.3,** through the job's `GITLEAKS_VERSION`, which the action reads.
+That is the action's own default, so pull requests are scanned as before. The hash is the one in
+the release's checksums file, and the downloaded archive matched it.
+
+**The first-push step needs no `GITLEAKS_LICENSE`.** The action is what asks an organization for
+it, so an organization without a key sees its first push pass and its pull requests fail.
+
+**A force push that replaces `main`'s first commit still fails the action.** `created` is false
+there. The kit's branch protection refuses such a push.
+
+**Not yet run on GitHub.** Path A's suite now checks the run of the first push. A new suite,
+`e2e_github/test_first_push_secret_live.py`, pushes a secret that a later commit removes. It
+needs a repo of its own, because a repo has one first push.
+
+No dependency was added to this repo. The kit's job downloads the gitleaks release itself.

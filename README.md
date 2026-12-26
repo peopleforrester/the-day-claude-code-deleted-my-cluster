@@ -104,8 +104,8 @@ for the timeline, quoted from the session transcript.
 - [**`.github/`**](.github/): the workflows that run `e2e_rootful/` and the
   kit's `checkov` job on GitHub-hosted runners.
 - [**`e2e_github/`**](e2e_github/): both paths of the kit's branch protection
-  step and its security scans against GitHub. Each path needs an empty repo with admin rights
-  and pushes commits to it.
+  step and its security scans against GitHub, a new repo's first push included. Each suite
+  needs an empty repo with admin rights and pushes commits to it.
 
 ## Just saw the talk
 

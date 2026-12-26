@@ -526,5 +526,9 @@ mails on every Monday's run.
   now builds the copy command from `CLONE_DIR` in `tests/test_kit_clone_paths.py`, which
   that file holds to the guide's `git clone` line. No waiver was added
 - 2026-12-26 both `e2e_github/` suites passed on new private repos at `aeeaf26`, with the
-  kit's `trivy-fs` job on Trivy v0.77.0 (#90). `gitleaks` fails on the first push to a new
-  repo, which neither suite checks, and is a follow-up (`decisions.md`)
+  kit's `trivy-fs` job on Trivy v0.77.0 (#90). `gitleaks` failed on the first push to each
+  new repo, which neither suite checked (#91, `decisions.md`)
+- 2026-12-26 the kit's `gitleaks` job scans the whole history on the push that creates `main`,
+  which gitleaks-action cannot (#91). `e2e/test_kit_gitleaks_live.py` runs that step. Path A's
+  suite checks the first push's run, and `e2e_github/test_first_push_secret_live.py` pushes a
+  secret. Neither has run on GitHub with this change yet (`decisions.md`)

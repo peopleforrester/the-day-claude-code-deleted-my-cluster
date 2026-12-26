@@ -189,6 +189,32 @@ def test_trivy_release_is_named() -> None:
     assert "version: v0.77.0" in inputs, inputs
 
 
+def test_gitleaks_runs_one_of_its_two_scans_on_every_event() -> None:
+    """gitleaks-action cannot scan a push whose first commit has no parent (#91)."""
+    _, first_push, action = _steps(_security_scan_jobs()["gitleaks"])
+    assert first_push.startswith("name: scan first push\n        if: github.event.created\n"), first_push
+    assert action.startswith("uses: gitleaks/gitleaks-action@"), action
+    assert "\n        if: ${{ !github.event.created }}\n" in action, action
+
+
+def test_first_push_scan_refuses_a_download_with_another_hash(tmp_path: Path) -> None:
+    """The live run of this script, with the real release, is e2e/test_kit_gitleaks_live.py."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    for tool, body in (("curl", "echo other > gitleaks.tar.gz"), ("tar", 'echo "tar ran"')):
+        (bin_dir / tool).write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
+        (bin_dir / tool).chmod(0o755)
+    result = subprocess.run(
+        ["bash", "-e", "-c", _security_scan_script("gitleaks", "scan first push")],
+        env={"PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "RUNNER_TEMP": str(tmp_path), "SHA256": "0" * 64},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode != 0
+    assert "gitleaks.tar.gz: FAILED" in result.stdout and "tar ran" not in result.stdout, result.stdout
+
+
 @pytest.mark.parametrize("exists", [True, False], ids=["k8s", "no-k8s"])
 def test_kube_linter_runs_only_when_there_is_a_directory_to_lint(tmp_path: Path, exists: bool) -> None:
     if exists:

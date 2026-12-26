@@ -10,13 +10,15 @@ import shutil
 import subprocess
 import tempfile
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import pytest
 
+from e2e.test_kit_gitleaks_live import scanned_commits
 from e2e.test_kit_pre_commit_live import BAD_POD
 from tests.kit_branch_protection import SECURITY_SCAN, START_HERE, path_a, push_step, required_checks
 from tests.test_kit_clone_paths import CLONE_DIR, REPO_ROOT
@@ -96,8 +98,10 @@ def named_repo(variable: str, *tools: str) -> tuple[str, bool]:
 
 
 @contextmanager
-def pushed_repo(slug: str, private: bool) -> Iterator[GitHubRepo]:
-    """The repo after the guide's Layer 1 section and its push, ready for either path."""
+def pushed_repo(
+    slug: str, private: bool, before_push: Callable[[GitHubRepo], None] = lambda repo: None
+) -> Iterator[GitHubRepo]:
+    """The repo after the guide's Layer 1 section, `before_push` and the guide's push, ready for either path."""
     scratch = REPO_ROOT / "tmp"
     scratch.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="kit-github-", dir=scratch) as workdir:
@@ -116,6 +120,7 @@ def pushed_repo(slug: str, private: bool) -> Iterator[GitHubRepo]:
         made = GitHubRepo(slug, private, clone, env)
         assert made.ok("git branch --show-current").strip() == "main", "the guide protects main"
         made.follow(LAYER_1_HEADING)
+        before_push(made)
         made.ok(push_step())
         yield made
 
@@ -142,6 +147,43 @@ def test_evaluate_passes_branch_protection(repo: GitHubRepo) -> None:
     report = repo.ok(f"'{BIN / 'evaluate.sh'}'")
     assert verdicts(report, 1)[BRANCH_PROTECTION] == "PASS", report
     print(next(line for line in report.splitlines() if BRANCH_PROTECTION in line))
+
+
+def finished_log(repo: GitHubRepo, job: dict[str, Any]) -> str:
+    """The log of a job in a finished run. `gh api` refuses to print one that holds color codes, as this one does."""
+    return repo.ok(f"gh run view --repo {repo.slug} --job {job['id']} --log")
+
+
+def first_push_scans(repo: GitHubRepo) -> dict[str, dict[str, Any]]:
+    """Every job of the security-scan run that the first push to main started, by name, once the run has finished."""
+    pushed = repo.ok("git rev-parse origin/main").strip()
+    query = f"repos/{repo.slug}/actions/runs?event=push&branch=main&head_sha={pushed}"
+    deadline = time.monotonic() + CHECKS_TIMEOUT
+    while True:
+        found = json.loads(repo.ok(f"gh api '{query}'"))["workflow_runs"]
+        runs = [run for run in found if run["name"] == "security-scan"]
+        if runs and runs[0]["status"] == "completed":
+            break
+        assert time.monotonic() < deadline, f"the first push's security-scan run is unfinished after {CHECKS_TIMEOUT}s"
+        print("waiting for the security-scan run of the first push to main")
+        time.sleep(POLL)
+    assert len(runs) == 1, runs
+    listed = json.loads(repo.ok(f"gh api repos/{repo.slug}/actions/runs/{runs[0]['id']}/jobs"))["jobs"]
+    jobs = {job["name"]: job for job in listed}
+    print(runs[0]["html_url"], {name: job["conclusion"] for name, job in jobs.items()})
+    return jobs
+
+
+def test_every_scan_passes_on_the_first_push_and_gitleaks_reads_its_commits(repo: GitHubRepo) -> None:
+    """No parent precedes a new repo's first commit, which stopped the gitleaks job before it scanned (#91)."""
+    scans = first_push_scans(repo)
+    assert "gitleaks" in scans
+    assert {name: job["conclusion"] for name, job in scans.items() if job["conclusion"] != "success"} == {}
+    pushed = int(repo.ok("git rev-list --count origin/main"))
+    assert pushed >= 2, "the guide makes two commits before its push"
+    log = finished_log(repo, scans["gitleaks"])
+    assert scanned_commits(log) == pushed, log
+    print(f"gitleaks scanned all {pushed} commits of the first push")
 
 
 def checks_on(repo: GitHubRepo, pull: str, *flags: str) -> list[dict[str, str]]:

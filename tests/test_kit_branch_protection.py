@@ -1,5 +1,5 @@
 # ABOUTME: Holds START_HERE.md's Path A command and Path B's Terraform ruleset to checks the kit's workflows report on every pull request.
-# ABOUTME: Also holds the live suites in e2e_github/ to failing before they touch a repo they were not given empty (#70, #78).
+# ABOUTME: Also holds the live suites in e2e_github/ to failing before they touch a repo they were not given empty (#70, #78, #91).
 
 from __future__ import annotations
 
@@ -34,7 +34,9 @@ from tests.test_kit_clone_paths import CLONE_DIR
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PATH_A_SUITE = ("e2e_github/test_branch_protection_live.py", "KIT_EMPTY_GITHUB_REPO")
 PATH_B_SUITE = ("e2e_github/test_ruleset_live.py", "KIT_EMPTY_TERRAFORM_REPO")
-each_live_suite = pytest.mark.parametrize(("suite", "variable"), [PATH_A_SUITE, PATH_B_SUITE], ids=["path-a", "path-b"])
+SECRET_SUITE = ("e2e_github/test_first_push_secret_live.py", "KIT_EMPTY_SECRET_REPO")
+LIVE_SUITES = [PATH_A_SUITE, PATH_B_SUITE, SECRET_SUITE]
+each_live_suite = pytest.mark.parametrize(("suite", "variable"), LIVE_SUITES, ids=["path-a", "path-b", "secret"])
 
 GITHUB_ACTIONS = 15368  # the id of the GitHub App that reports Actions checks
 
@@ -167,7 +169,7 @@ def test_path_b_names_every_check_the_ruleset_requires() -> None:
 
 def test_gitleaks_gets_the_license_the_guide_tells_an_organization_to_save() -> None:
     steps = yaml.safe_load(SECURITY_SCAN.read_text(encoding="utf-8"))["jobs"]["gitleaks"]["steps"]
-    env = next(step["env"] for step in steps if step["uses"].startswith("gitleaks/gitleaks-action@"))
+    env = next(step["env"] for step in steps if step.get("uses", "").startswith("gitleaks/gitleaks-action@"))
     assert env["GITLEAKS_LICENSE"] == "${{ secrets.GITLEAKS_LICENSE }}"
     assert "the Actions secret `GITLEAKS_LICENSE`" in " ".join(START_HERE.read_text(encoding="utf-8").split())
 
@@ -186,7 +188,7 @@ def run_live_suite(
         stub = bin_dir / tool
         stub.write_text(f'#!/bin/sh\n{before}\necho "{tool} $*" >> "{calls}"\n{body}\n', encoding="utf-8")
         stub.chmod(0o755)
-    clean = {k: v for k, v in os.environ.items() if k not in (PATH_A_SUITE[1], PATH_B_SUITE[1])}
+    clean = {k: v for k, v in os.environ.items() if k not in [variable for _, variable in LIVE_SUITES]}
     result = subprocess.run(
         [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", suite],
         cwd=REPO_ROOT,

@@ -86,12 +86,28 @@ jobs:
     permissions:
       contents: read
       pull-requests: write # gitleaks-action comments on the PR
+    env:
+      GITLEAKS_VERSION: 8.24.3 # both scan steps use it, so move it and SHA256 together
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
           fetch-depth: 0
+      # The action scans from the parent of the first pushed commit. The first commit
+      # in a new repo has no parent, so git refuses the range and nothing is scanned.
+      # The push that creates main gets this scan of its whole history instead.
+      - name: scan first push
+        if: github.event.created
+        env:
+          SHA256: 9991e0b2903da4c8f6122b5c3186448b927a5da4deef1fe45271c3793f4ee29c
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSfL -o gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "$SHA256  gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf gitleaks.tar.gz gitleaks
+          ./gitleaks git --redact -v --log-level=debug --log-opts="$GITHUB_SHA" "$GITHUB_WORKSPACE"
       - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9
+        if: ${{ !github.event.created }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # The action asks for a license key in an organization's repo, and only there.
