@@ -161,13 +161,15 @@ mails on every Monday's run.
 - GitHub, Path A: `KIT_EMPTY_GITHUB_REPO=owner/name uv run pytest -q -rP
   e2e_github/test_branch_protection_live.py`, by hand on an empty repo its `gh` login administers. Runs the kit's branch
   protection step there (#70), which passed on GitHub on 2026-12-25, and its
-  security scans on a clean and a violating pull request (#79), which have not yet
-  been run to a pass.
+  security scans on a clean and a violating pull request (#79), which passed on a
+  private repo the same day.
 - GitHub, Path B: `KIT_EMPTY_TERRAFORM_REPO=owner/name uv run pytest -q -rP
   e2e_github/test_ruleset_live.py`, by hand on another empty repo, with `terraform`.
   It passed on GitHub on 2026-12-25, at `db452db`, before it had its `evaluate.sh`
   check (#78, `decisions.md`).
-- CI: `.github/workflows/falco-rootful.yml` alone (#75). It runs the rootful suite
+- CI: two workflows. `.github/workflows/kit-code-scanning.yml` runs the kit's
+  `checkov` job on the kit's Layer 1 files and uploads to this repo's code scanning (#79).
+  `.github/workflows/falco-rootful.yml` (#75) runs the rootful suite
   on a GitHub-hosted `ubuntu-24.04` runner weekly, by hand, and when what the suite
   tests changes on `staging` or `main`. The Test and E2E commands have no workflow.
 
@@ -497,3 +499,8 @@ mails on every Monday's run.
   (#87), which it had missed. With Falco's kernel probe on, in an emulated guest, the
   old condition raised nothing and this one raised all eight. `e2e_rootful/` tests it
   on a cluster, and passed on the push to `staging` (`decisions.md`)
+- 2026-12-25 `e2e_github/` passed 6 of 6 on a new private repo (#79): `checkov` passed
+  on the kit's files and failed on a privileged pod. A public throwaway repo was
+  refused, so `.github/workflows/kit-code-scanning.yml` runs the kit's `checkov` job
+  and its upload in this repo. Its first run follows the push to `staging`. The suite
+  itself is still owed a run on a public repo, which is Michael's step (`decisions.md`)

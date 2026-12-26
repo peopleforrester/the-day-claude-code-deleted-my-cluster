@@ -1545,4 +1545,38 @@ again, because it needs another new repo.
 **No merge was tested.** The pull request waits for the review the ruleset asks for, which
 its author cannot give. A public repo and an organization's repo have not been tried either.
 
+## 2026-12-26 · This repo runs the kit's checkov job to test its upload (#79)
+
+This corrects "It has not run in this form yet" in the first #79 entry. The suite has
+now run on a private repo. It still takes a public one as well.
+
+**The private case passed on GitHub.** `e2e_github/test_branch_protection_live.py` ran
+at `171bebe` on 2026-12-25, on the new private repo
+`peopleforrester/guardrails-kit-throwaway-79-private`, 6 of 6. All five scan jobs passed on the kit's own files, with the uploads skipped.
+`checkov` failed the pull request that added a privileged pod, and its log names
+`CKV_K8S_16`.
+
+**The public case runs here.** Creating a public repo is Michael's act, and one was
+refused. This repo is already public, so `.github/workflows/kit-code-scanning.yml` runs
+the kit's `checkov` job in it and uploads the results to its code scanning.
+
+**It scans the kit's Layer 1 alone.** The job is the kit's, except for a sparse checkout
+of `guardrails-three-layer/layer-1-git-ci`. The recovered manifests under `incident/`
+are evidence and would fail the scan. checkov 3.4.0, the image the job uses, passed
+176 checks on those files and failed none.
+
+**The job is a copy.** GitHub runs workflows only from the root `.github/workflows/`,
+and a test compares the copy with the kit's job. Turning the kit's file into a reusable
+workflow was rejected, because readers copy it.
+
+**`trivy-fs` is not copied.** It uploads through the same action, with the same
+permissions and condition, and #79 asks for checkov's results.
+
+**The suite's public run stays a step, and it is Michael's.** The workflow tests neither
+Path A nor the `trivy-fs` upload on a public repo, and the suite tests both. So after a
+change to Path A or the kit's `security-scan.yml`, Michael creates a public repo and runs
+the suite on it. AGENTS.md says so. That run has not happened yet.
+
+**The workflow has not run yet.** Its first run follows the push to `staging`.
+
 No dependency was added.
