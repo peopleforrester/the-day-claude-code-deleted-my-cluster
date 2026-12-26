@@ -516,3 +516,6 @@ mails on every Monday's run.
   v0.69.3 skipped a CloudFront rule that needs 0.72.0. `e2e/test_kit_trivy_live.py` fails
   when a downloaded rule needs a newer Trivy than the job names. The job has not run on
   GitHub at this pin (`decisions.md`)
+- 2026-12-26 the live `sk-tmp-check` prints no path finding again (#88). The Path B test
+  now builds the copy command from `CLONE_DIR` in `tests/test_kit_clone_paths.py`, which
+  that file holds to the guide's `git clone` line. No waiver was added

@@ -29,6 +29,7 @@ from tests.kit_branch_protection import (
     ruleset_refs,
     ruleset_rules,
 )
+from tests.test_kit_clone_paths import CLONE_DIR
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PATH_A_SUITE = ("e2e_github/test_branch_protection_live.py", "KIT_EMPTY_GITHUB_REPO")
@@ -144,9 +145,8 @@ def test_the_ruleset_asks_for_nothing_a_pull_request_cannot_meet() -> None:
 
 def test_path_b_copies_the_ruleset_names_the_owner_and_applies_it() -> None:
     before, after = path_b()
-    assert before.splitlines()[-1].split()[1:] == [
-        "/tmp/three-layers/guardrails-three-layer/layer-1-git-ci/terraform/branch-protection.tf", "./terraform/"
-    ]  # fmt: skip
+    in_the_clone = f"{CLONE_DIR}/{RULESET.relative_to(REPO_ROOT)}"
+    assert before.splitlines()[-1].split() == ["cp", in_the_clone, "./terraform/"]
     # Without an owner the provider looks for the repo under the signed-in user, never an organization.
     assert "export GITHUB_OWNER=" in after
     assert after.splitlines()[-1] == "(cd terraform && terraform init && terraform apply)"
