@@ -92,10 +92,10 @@ def test_workflow_level_permissions_are_read_only(template: Path) -> None:
     assert not writes, f"{template.name} grants {writes} to every job; grant them on the job that needs them"
 
 
-def test_trivy_action_is_the_advisory_safe_release() -> None:
-    """GHSA-69fq-xp46-6x23 names 0.35.0 the one trivy-action tag the March 2026 compromise did not rewrite."""
+def test_trivy_action_is_a_release_checked_against_the_advisory() -> None:
+    """v0.36.0, checked against GHSA-69fq-xp46-6x23: see decisions.md, #89, before moving it."""
     refs = [ref for template in TEMPLATES for _, ref, _ in _uses(template) if "trivy-action" in ref]
-    assert refs == ["aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1"]
+    assert refs == ["aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25"]
 
 
 SECURITY_SCAN = TEMPLATE_DIR / "security-scan.yml"
@@ -170,12 +170,23 @@ def test_a_failed_scan_fails_its_required_job() -> None:
         assert "continue-on-error" not in job and "soft_fail" not in job, name
 
 
-def test_trivy_fails_only_on_the_severities_it_names() -> None:
-    """trivy-action drops `severity` from a SARIF scan unless told to keep it (#81)."""
+def _trivy_inputs() -> set[str]:
+    """The lines of the trivy-fs job's scan step, without their comments."""
     steps = [step for step in _steps(_security_scan_jobs()["trivy-fs"]) if "aquasecurity/trivy-action@" in step]
     assert len(steps) == 1, steps
-    inputs = {line.split(" #")[0].strip() for line in steps[0].splitlines()}
-    assert {"format: sarif", "severity: CRITICAL,HIGH", 'limit-severities-for-sarif: "true"'} <= inputs, steps[0]
+    return {line.split(" #")[0].strip() for line in steps[0].splitlines()}
+
+
+def test_trivy_fails_only_on_the_severities_it_names() -> None:
+    """trivy-action drops `severity` from a SARIF scan unless told to keep it (#81)."""
+    inputs = _trivy_inputs()
+    assert {"format: sarif", "severity: CRITICAL,HIGH", 'limit-severities-for-sarif: "true"'} <= inputs, inputs
+
+
+def test_trivy_release_is_named() -> None:
+    """The action's own default is older than some rules Trivy downloads, and skips them (#89)."""
+    inputs = _trivy_inputs()
+    assert "version: v0.77.0" in inputs, inputs
 
 
 @pytest.mark.parametrize("exists", [True, False], ids=["k8s", "no-k8s"])

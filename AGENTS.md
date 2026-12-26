@@ -130,7 +130,8 @@ documented Falco install, and load in the CLI release `policy-check.yml` pins;
 and that workflow's conftest job, on the release it pins, passes a clean manifest
 and fails on a violation of each rule in the kit's policy, or on a Rego error;
 and `security-scan.yml`'s trivy-fs scan, run through the action it pins, passes a pod
-with only MEDIUM and LOW findings and fails one with a HIGH finding;
+with only MEDIUM and LOW findings, fails one with a HIGH finding, and skips no rule for
+needing a newer Trivy;
 and every check in the kit's `.pre-commit-config.yaml`, checkov included, passes on
 a repo holding only the installed kit files;
 and the Falco release the kit installs validates the kit's rules file and loads

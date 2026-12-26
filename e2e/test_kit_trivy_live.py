@@ -1,5 +1,5 @@
-# ABOUTME: Runs security-scan.yml's trivy-fs scan through the pinned trivy-action's own scripts and the Trivy release that action installs.
-# ABOUTME: Needs the network and curl; fails, never skips, without them (#81).
+# ABOUTME: Runs security-scan.yml's trivy-fs scan through the pinned trivy-action's own scripts and the Trivy release the job names.
+# ABOUTME: Needs the network and curl; fails, never skips, without them (#81, #89).
 
 from __future__ import annotations
 
@@ -19,7 +19,10 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SECURITY_SCAN = REPO_ROOT / "guardrails-three-layer" / "layer-1-git-ci" / ".github" / "workflows" / "security-scan.yml"
 ACTION = "aquasecurity/trivy-action@"
 # The March 2026 compromise put a bad binary in a Trivy release, so this one is held to its hash.
-TRIVY = ("v0.69.3", "1816b632dfe529869c740c0913e36bd1629cb7688bd5634f4a858c1d57c88b75")
+TRIVY = ("v0.77.0", "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6")
+# Trivy's own default, so its databases and rules are downloaded once a day and not once a run.
+CACHE = Path.home() / ".cache" / "trivy"
+MINIMUM = re.compile(r"minimum_trivy_version: \"?([\d.]+)")
 INPUT = re.compile(r"\$\{\{ inputs\.([\w-]+) \}\}")
 
 HARDENED = """\
@@ -62,7 +65,7 @@ def trivy_step() -> dict:
 
 @pytest.fixture(scope="module")
 def action(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """The action at the kit's pin, with the Trivy it installs beside its entrypoint."""
+    """The action at the kit's pin, with the Trivy the job has it install beside its entrypoint."""
     home = tmp_path_factory.mktemp("trivy-action")
     sha = trivy_step()["uses"].removeprefix(ACTION)
     for name in ("action.yaml", "entrypoint.sh"):
@@ -70,8 +73,9 @@ def action(tmp_path_factory: pytest.TempPathFactory) -> Path:
     (home / "entrypoint.sh").chmod(0o755)
 
     version, digest = TRIVY
-    installs = yaml.safe_load((home / "action.yaml").read_text(encoding="utf-8"))["inputs"]["version"]["default"]
-    assert installs == version, f"the action installs Trivy {installs}; give TRIVY that version and its hash"
+    default = yaml.safe_load((home / "action.yaml").read_text(encoding="utf-8"))["inputs"]["version"]["default"]
+    installs = trivy_step()["with"].get("version", default)
+    assert installs == version, f"the job installs Trivy {installs}; give TRIVY that version and its hash"
     archive = home / "trivy.tar.gz"
     download(
         f"https://github.com/aquasecurity/trivy/releases/download/{version}/"
@@ -93,8 +97,7 @@ def scan(action: Path, repo: Path) -> tuple[int, str, set[str]]:
     }
     assert given.keys() <= definition["inputs"].keys(), "GitHub drops an input the action does not declare"
     inputs = {name: str(spec.get("default", "")) for name, spec in definition["inputs"].items()} | given
-    # Trivy's own default, so its vulnerability database is downloaded once a day and not once a run.
-    inputs["cache-dir"] = str(Path.home() / ".cache" / "trivy")
+    inputs["cache-dir"] = str(CACHE)
 
     steps = {step["name"]: step for step in definition["runs"]["steps"]}
     clean = {name: value for name, value in os.environ.items() if not name.startswith(("TRIVY_", "INPUT_"))}
@@ -155,3 +158,23 @@ def test_a_high_finding_fails(action: Path, tmp_path: Path) -> None:
     code, log, reported = scan(action, repo)
     assert code != 0, log
     assert reported == {"HIGH"}, log
+
+
+def release(version: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in version.removeprefix("v").split("."))
+
+
+def test_no_rule_is_skipped_for_needing_a_newer_trivy(action: Path, tmp_path: Path) -> None:
+    """Trivy skips such a rule with a warning and the job still passes (#89)."""
+    _, log, _ = scan(action, reader_repo(tmp_path, HARDENED))
+    assert "minimum trivy version" not in log, f"move the kit's trivy-fs job to a newer Trivy:\n{log}"
+    # The rules themselves, so a reworded warning cannot pass unread.
+    rules = CACHE / "policy" / "content"
+    needs = {
+        str(rule.relative_to(rules)): minimum.group(1)
+        for rule in rules.rglob("*.rego")
+        if (minimum := MINIMUM.search(rule.read_text(encoding="utf-8")))
+    }
+    assert needs, f"no rule under {rules} names the Trivy it needs:\n{log}"
+    newer = {rule: minimum for rule, minimum in needs.items() if release(minimum) > release(TRIVY[0])}
+    assert not newer, f"move the kit's trivy-fs job to a newer Trivy: {newer}"

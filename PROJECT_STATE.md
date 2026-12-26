@@ -512,3 +512,7 @@ mails on every Monday's run.
 - 2026-12-26 the kit's `trivy-fs` job fails only on HIGH and CRITICAL findings (#81).
   The action had dropped that filter from a SARIF scan. `e2e/test_kit_trivy_live.py`
   runs the scan through the pinned action's own scripts (`decisions.md`)
+- 2026-12-26 the kit's `trivy-fs` job runs Trivy v0.77.0 from trivy-action v0.36.0 (#89).
+  v0.69.3 skipped a CloudFront rule that needs 0.72.0. `e2e/test_kit_trivy_live.py` fails
+  when a downloaded rule needs a newer Trivy than the job names. The job has not run on
+  GitHub at this pin (`decisions.md`)

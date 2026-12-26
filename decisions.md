@@ -1651,3 +1651,41 @@ suite changes. Its Monday run starts once the workflow is on `main`, because Git
 schedule only from the default branch, and on 2026-12-26 it is on `staging` alone.
 
 No dependency was added.
+
+## 2026-12-26 · The kit's trivy-fs job names its Trivy release, v0.77.0 (#89)
+
+This replaces the 0.35.0 pin of the 2026-10-31 entry (#27), and the v0.69.3 download of
+the #81 entry above.
+
+**The job pins trivy-action v0.36.0 (`ed142fd`) and sets `version: v0.77.0`.** Both are the
+latest releases on this date. The action alone is not enough: it installs v0.70.0 by
+default, and that release skips the CloudFront logging rule, which needs 0.72.0. The
+action's `master` defaults to v0.77.0, but no release carries that commit.
+
+**Both were checked against GHSA-69fq-xp46-6x23,** last updated 2026-03-30.
+
+- The action: the advisory lists versions below 0.35.0 as affected. v0.36.0 is 13 commits
+  after the 0.35.0 commit, each with a signature GitHub verifies, and it is an immutable
+  release. Its `action.yaml` and `entrypoint.sh` differ from 0.35.0 in the default Trivy, the two
+  actions it calls and the shebang.
+- What it calls: `setup-trivy` at `3fb12ec`, which is v0.2.6, the version the advisory names safe,
+  and `actions/cache` at v5.0.5. Both are pinned by commit. `setup-trivy` now pins the commit of the
+  install script too.
+- Trivy: the advisory lists 0.69.4, and the 0.69.5 and 0.69.6 images. v0.77.0 is an
+  immutable release of 2026-12-01. Its Linux archive matches the published checksum, and
+  its sigstore signature verifies as the Trivy repo's own release workflow at tag v0.77.0.
+
+**The E2E suite fails when the release falls behind again.** Trivy downloads its rules, so a
+new rule can need a newer Trivy with no change here. `e2e/test_kit_trivy_live.py` reads the
+scan's log for the warning, and compares the release with the minimum that each downloaded
+rule names. The rule test failed on v0.69.3, and on v0.36.0 with its default v0.70.0. The fix is
+to raise `version` in the job and `TRIVY` in that test together. `version: latest` was
+rejected: the advisory lists it as a way readers were exposed.
+
+**The CloudFront logging rule is MEDIUM.** The job reports HIGH and CRITICAL, so running
+that rule changes no result today. A HIGH rule with a newer minimum would.
+
+**The job has not run on GitHub at this pin.** The suite runs the action's scan scripts, and
+installs Trivy itself instead of through `setup-trivy`.
+
+No dependency was added.
