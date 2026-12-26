@@ -170,6 +170,14 @@ def test_a_failed_scan_fails_its_required_job() -> None:
         assert "continue-on-error" not in job and "soft_fail" not in job, name
 
 
+def test_trivy_fails_only_on_the_severities_it_names() -> None:
+    """trivy-action drops `severity` from a SARIF scan unless told to keep it (#81)."""
+    steps = [step for step in _steps(_security_scan_jobs()["trivy-fs"]) if "aquasecurity/trivy-action@" in step]
+    assert len(steps) == 1, steps
+    inputs = {line.split(" #")[0].strip() for line in steps[0].splitlines()}
+    assert {"format: sarif", "severity: CRITICAL,HIGH", 'limit-severities-for-sarif: "true"'} <= inputs, steps[0]
+
+
 @pytest.mark.parametrize("exists", [True, False], ids=["k8s", "no-k8s"])
 def test_kube_linter_runs_only_when_there_is_a_directory_to_lint(tmp_path: Path, exists: bool) -> None:
     if exists:

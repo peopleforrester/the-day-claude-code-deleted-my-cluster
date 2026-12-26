@@ -507,3 +507,6 @@ mails on every Monday's run.
   refused, so `.github/workflows/kit-code-scanning.yml` runs the kit's `checkov` job
   and its upload in this repo. Its first run follows the push to `staging`. The suite
   itself is still owed a run on a public repo, which is Michael's step (`decisions.md`)
+- 2026-12-26 the kit's `trivy-fs` job fails only on HIGH and CRITICAL findings (#81).
+  The action had dropped that filter from a SARIF scan. `e2e/test_kit_trivy_live.py`
+  runs the scan through the pinned action's own scripts (`decisions.md`)

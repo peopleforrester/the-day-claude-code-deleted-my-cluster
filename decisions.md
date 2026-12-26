@@ -1602,3 +1602,25 @@ each held the registry's error.
 download. A later failure will name itself.
 
 No dependency was added.
+
+## 2026-12-26 · The kit's trivy-fs job keeps its severity filter in a SARIF scan (#81)
+
+**`limit-severities-for-sarif: "true"` is set on the job.** The job asks for `CRITICAL,HIGH`,
+and trivy-action 0.35.0 unsets that for SARIF output without this input. A LOW finding
+failed the job.
+
+**LOW and MEDIUM findings no longer reach code scanning.** The report the job uploads now
+holds what fails it and nothing else. A second scan that uploads every severity and never
+fails was rejected: it doubles the job, and nobody has asked for the lower findings.
+
+**The E2E suite runs the action's own scripts.** `e2e/test_kit_trivy_live.py` reads
+`action.yaml` and `entrypoint.sh` at the commit the kit pins and runs its three scan steps with
+the job's inputs. Before the fix, a pod with only MEDIUM and LOW findings exited 1. It now
+exits 0, and the same pod made privileged exits 1 with the HIGH finding alone in its report.
+The job itself has not run on GitHub with this input.
+
+**Trivy v0.69.3 is a download of that test,** the release the action installs, held to its
+SHA-256 because the project's releases were compromised in March 2026. It is not the
+latest (0.77.0 on this date): the test runs what a reader's job runs. Trivy's rules are
+downloaded too, so a rule whose severity changes upstream can fail the test's first
+assertion on each pod. That one names the severities found, and the pod is what to change.

@@ -93,8 +93,8 @@ only when the Actions variable `CODE_SCANNING` is `true`, because GitHub refuses
 them there without GitHub Code Security. The scans run either way, and the job's
 log lists their findings.
 
-checkov and trivy-fs fail their jobs on a finding. kube-linter reports findings
-without failing. It lints `k8s/`, and says "Nothing to check" in a repo that has none.
+checkov fails its job on any finding. trivy-fs fails on a HIGH or CRITICAL one and
+leaves lower ones out of its results. kube-linter reports findings without failing. It lints `k8s/`, and says "Nothing to check" in a repo that has none.
 
 ## Performance budget
 
