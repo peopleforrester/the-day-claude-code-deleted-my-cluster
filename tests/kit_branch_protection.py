@@ -99,20 +99,22 @@ def _set(body: dict[str, Any], key: str, value: Any) -> None:
     match = KEY.fullmatch(key)
     assert match, f"gh sends {key!r} as one flat field name; nesting is written key[subkey]"
     path = [match[1], *re.findall(r"\[(\w*)\]", match[2])]
-    if path[-1] == "":
-        path.pop()
-        assert "" not in path, f"an array of objects is not read here: {key}"
-        *parents, last = path
-        for name in parents:
-            body = body.setdefault(name, {})
-        body.setdefault(last, []).append(value)
-        return
-    assert "" not in path, f"an array of objects is not read here: {key}"
-    *parents, last = path
-    for name in parents:
-        body = body.setdefault(name, {})
-    assert last not in body, f"{key} is given twice"
-    body[last] = value
+    while len(path) > 1:
+        name, *rest = path
+        if rest == [""]:
+            body.setdefault(name, []).append(value)
+            return
+        if rest[0] != "":
+            body, path = body.setdefault(name, {}), rest
+            continue
+        # name[][subkey]: gh fills the array's last object until a subkey repeats, then starts another.
+        assert len(rest) == 2 and rest[1] != "", f"only name[][subkey] is read inside an array: {key}"
+        objects = body.setdefault(name, [])
+        if not objects or rest[1] in objects[-1]:
+            objects.append({})
+        body, path = objects[-1], rest[1:]
+    assert path[0] not in body, f"{key} is given twice"
+    body[path[0]] = value
 
 
 def request_body(block: str) -> dict[str, Any]:
@@ -127,5 +129,11 @@ def request_body(block: str) -> dict[str, Any]:
     return body
 
 
+def path_a_checks() -> list[tuple[str, int]]:
+    """Each check Path A requires, with the id of the GitHub App that must report it."""
+    checks = request_body(path_a())["required_status_checks"]["checks"]
+    return [(check["context"], check["app_id"]) for check in checks]
+
+
 def required_checks() -> list[str]:
-    return request_body(path_a())["required_status_checks"]["contexts"]
+    return [name for name, _ in path_a_checks()]

@@ -1962,3 +1962,32 @@ clean scan should. A test holds the job equal to the kit's, apart from the narro
 may create one, so that run is a follow-up.
 
 No dependency was added.
+
+## 2026-12-27 · Path A takes its required checks from GitHub Actions alone (#94)
+
+This replaces "The command sends `contexts`" in the first #70 entry.
+
+**On a public repo, a pull request would carry two checks named `checkov`.** GitHub's code
+scanning adds a check of its own to a pull request, named for the tool in the uploaded
+results. `stackrox/kube-linter` shows it: its pull request 1331 has a `kube-linter` check from
+the app `github-advanced-security`, id 57789. The kit's checkov results name their tool
+`checkov`, as this repo's code scanning analyses show, and so is the job that Path A requires.
+
+**Path A let any app answer for a check.** The protection it set on
+`peopleforrester/guardrails-kit-throwaway-91-path-a-2` reads back with `app_id` null for both
+checks. The command now sends `checks`, each with `app_id` 15368, which is GitHub Actions.
+Path B's ruleset already named that app.
+
+**The suite would very likely have failed on this.** It expects each required check once, from
+the `security-scan` workflow, and `gh pr checks --required` lists a code scanning check with no
+workflow. This was found by reading, before any public run. The suite's list is unchanged, so
+the public run tests it. The suite now also compares the app of each check GitHub saved.
+
+**`contexts` is gone from the command.** GitHub's reference calls it required and closing down.
+The `go-github` client's source says GitHub uses only `checks` when both are sent. `gh` 2.107.0,
+its request captured on a local socket, builds the `checks` array as written.
+
+**Not yet run on GitHub.** A run on a new private repo is escalated from #94. The public run
+waits for Michael to create an empty public repo, which only he may do.
+
+No dependency was added.

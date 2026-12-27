@@ -189,7 +189,9 @@ public one, which only he may create, after changing Path A or the kit's
 ruleset or a workflow it requires. They leave each repo behind for its owner to
 delete. Path A's last passed on a private repo on 2026-12-26 and has not yet been run on a
 public one (`decisions.md`, #79, #90). It and the third suite passed at `9a179e5` that day,
-each on a new private repo (`decisions.md`, #91).
+each on a new private repo (`decisions.md`, #91). Path A has since changed to name the app
+its required checks come from, so it is owed a private run as well as the public one
+(`decisions.md`, #94).
 
 `.github/workflows/kit-code-scanning.yml` shows that the kit's `checkov` job uploads its
 results where GitHub takes them. It covers neither Path A nor the `trivy-fs` upload, so

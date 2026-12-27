@@ -102,8 +102,10 @@ REPO="$(gh repo view --json nameWithOwner -q .nameWithOwner)"
 gh api -X PUT "repos/$REPO/branches/main/protection" \
   -H "Accept: application/vnd.github+json" \
   -F 'required_status_checks[strict]=true' \
-  -F 'required_status_checks[contexts][]=checkov' \
-  -F 'required_status_checks[contexts][]=gitleaks' \
+  -F 'required_status_checks[checks][][context]=checkov' \
+  -F 'required_status_checks[checks][][app_id]=15368' \
+  -F 'required_status_checks[checks][][context]=gitleaks' \
+  -F 'required_status_checks[checks][][app_id]=15368' \
   -F enforce_admins=true \
   -F 'required_pull_request_reviews[required_approving_review_count]=1' \
   -F 'required_pull_request_reviews[dismiss_stale_reviews]=true' \
@@ -115,8 +117,11 @@ gh api -X PUT "repos/$REPO/branches/main/protection" \
 ```
 
 `checkov` and `gitleaks` are job names in `security-scan.yml`. GitHub names each
-check after its job and leaves out the workflow's name. `restrictions=null` sets
-no list of who may push; GitHub's API requires the field either way.
+check after its job and leaves out the workflow's name. `15368` is the id of the
+GitHub Actions app. In a public repo, code scanning adds a second check named
+`checkov` to a pull request, and the id makes GitHub wait for the job's own check.
+`restrictions=null` sets no list of who may push; GitHub's API requires the field
+either way.
 
 In a private repo, a failed scan fails its check and lists its findings in the
 job's log. GitHub shows them under code scanning too, but in a private repo only

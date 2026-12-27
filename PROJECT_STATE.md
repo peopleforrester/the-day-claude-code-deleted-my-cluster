@@ -164,7 +164,8 @@ mails on every Monday's run.
   protection step there (#70), which passed on GitHub on 2026-12-25, and its
   security scans on a clean and a violating pull request (#79), which passed on a
   private repo the same day. All six tests passed on another on 2026-12-26, at `aeeaf26` (#90),
-  and all seven at `9a179e5` once it checked the first push (#91).
+  and all seven at `9a179e5` once it checked the first push (#91). It is owed a private run
+  and a public one since Path A changed (#94).
 - GitHub, Path B: `KIT_EMPTY_TERRAFORM_REPO=owner/name uv run pytest -q -rP
   e2e_github/test_ruleset_live.py`, by hand on another empty repo, with `terraform`.
   It passed on GitHub on 2026-12-25 (#78), and with its `evaluate.sh` check on
@@ -551,3 +552,7 @@ mails on every Monday's run.
   #79 waited for: `.github/workflows/kit-code-scanning.yml` passed here on five pushes to
   `staging`, and GitHub lists an analysis for each. Path A's suite on a public repo is a
   follow-up (`decisions.md`)
+- 2026-12-27 Path A of `START_HERE.md` requires `checkov` and `gitleaks` from GitHub Actions
+  alone (#94). On a public repo, code scanning adds a check of its own named `checkov`. The
+  changed command has not run on GitHub yet: a private run is escalated from #94, and the
+  public one waits for Michael to create the repo (`decisions.md`)

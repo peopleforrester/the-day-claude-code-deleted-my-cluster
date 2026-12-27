@@ -21,6 +21,7 @@ from tests.kit_branch_protection import (
     WORKFLOWS,
     name_repository,
     path_a,
+    path_a_checks,
     path_b,
     push_step,
     request_body,
@@ -49,7 +50,7 @@ def test_path_a_sends_every_field_github_requires() -> None:
     body = request_body(path_a())
     assert set(body) >= REQUIRED_FIELDS, f"missing: {REQUIRED_FIELDS - set(body)}"
     assert body["restrictions"] is None, "naming people here works on an organization's repo only"
-    assert body["required_status_checks"].keys() >= {"strict", "contexts"}
+    assert body["required_status_checks"].keys() == {"strict", "checks"}
     assert body["enforce_admins"] is True
     assert body["required_pull_request_reviews"]["required_approving_review_count"] == 1
 
@@ -57,6 +58,17 @@ def test_path_a_sends_every_field_github_requires() -> None:
 def test_a_dotted_key_is_refused_as_the_flat_name_gh_makes_of_it() -> None:
     with pytest.raises(AssertionError, match="one flat field name"):
         request_body("gh api x -F required_status_checks.strict=true")
+
+
+def test_an_array_of_objects_is_read_as_gh_builds_it() -> None:
+    """Captured from gh 2.107.0 on a local socket on 2026-12-27 (#94)."""
+    block = "gh api x -F 'a[c][][n]=x' -F 'a[c][][id]=1' -F 'a[c][][n]=y' -F 'a[c][][id]=2'"
+    assert request_body(block) == {"a": {"c": [{"n": "x", "id": 1}, {"n": "y", "id": 2}]}}
+
+
+def test_path_a_takes_its_checks_from_github_actions_alone() -> None:
+    """In a public repo, code scanning puts a check of its own on a pull request, named for the tool: `checkov` (#94)."""
+    assert {app for _, app in path_a_checks()} == {GITHUB_ACTIONS}
 
 
 def test_path_a_requires_checks_under_the_names_github_gives_them() -> None:

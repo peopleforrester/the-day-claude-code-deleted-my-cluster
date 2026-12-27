@@ -20,7 +20,7 @@ import pytest
 
 from e2e.test_kit_gitleaks_live import scanned_commits
 from e2e.test_kit_pre_commit_live import BAD_POD
-from tests.kit_branch_protection import SECURITY_SCAN, START_HERE, path_a, push_step, required_checks
+from tests.kit_branch_protection import SECURITY_SCAN, START_HERE, path_a, path_a_checks, push_step, required_checks
 from tests.test_kit_clone_paths import CLONE_DIR, REPO_ROOT
 from tests.test_kit_empty_repo_install import (
     BIN,
@@ -138,9 +138,10 @@ def test_path_a_exits_0_and_protects_main(repo: GitHubRepo) -> None:
     assert repo.protected is not None
     assert repo.protected.returncode == 0, repo.protected.stdout + repo.protected.stderr
     live = json.loads(repo.ok(f"gh api repos/{repo.slug}/branches/main/protection"))
-    assert sorted(live["required_status_checks"]["contexts"]) == sorted(required_checks())
+    required = [(check["context"], check["app_id"]) for check in live["required_status_checks"]["checks"]]
+    assert sorted(required) == sorted(path_a_checks())
     assert live["enforce_admins"]["enabled"] is True
-    print(f"Path A exited 0; main requires {live['required_status_checks']['checks']}")
+    print(f"Path A exited 0; main requires {required}")
 
 
 def test_evaluate_passes_branch_protection(repo: GitHubRepo) -> None:
