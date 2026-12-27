@@ -1928,3 +1928,19 @@ log reads `no leaks found`. The suite does not look at that push; Path A's does.
 which is Michael's step (#79).
 
 The repo stays until Michael deletes it. No dependency was added.
+
+## 2026-12-27 · The Layer 2 README's last verify step passed on GitHub in both modes (#68)
+
+This closes "Its first run follows the push to `staging`" in the #68 entry above.
+
+**All eight tests of `e2e_rootful/` passed at `affbbe1`,** in GitHub Actions run 51992882090 on
+its push to `staging` on 2026-12-26, in 155 seconds, with Falco's kernel probe on. Two of them run
+the README's step 9 as written but for its marker: once with the Kyverno policies in audit mode
+and once with them enforced. Each time Falco's log showed the text the README quotes,
+`EMERGENCY: kubeadm reset executed (user=`, and the step's own `cmd=kubeadm reset`.
+
+**All nine verify steps have now been run in both modes.** `e2e/test_kit_layer2_live.py` ran the
+other eight. Between `affbbe1` and this entry, nothing changed in the kit's Layer 2,
+`START_HERE.md`, the kit's `bin/`, that test, its `e2e/kit_*.py` helpers or `e2e_rootful/`.
+
+No dependency was added.

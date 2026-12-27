@@ -156,8 +156,9 @@ mails on every Monday's run.
   `kubectl`, `helm`, the pinned `yt-dlp`, and `gh` with read access to conference-knowledge,
   llm-coding-workflow and scripts-knowledge.
 - Rootful: `uv run pytest -q e2e_rootful`, run by the workflow below. Runs the
-  kit's Falco install on a kind cluster, kernel probe on (#67). All six
-  tests passed on GitHub on 2026-12-26, at `cfddc08`.
+  kit's Falco install on a kind cluster, kernel probe on (#67), and the Layer 2
+  README's last verify step (#68). All eight tests passed on GitHub on 2026-12-26,
+  at `affbbe1`.
 - GitHub, Path A: `KIT_EMPTY_GITHUB_REPO=owner/name uv run pytest -q -rP
   e2e_github/test_branch_protection_live.py`, by hand on an empty repo its `gh` login administers. Runs the kit's branch
   protection step there (#70), which passed on GitHub on 2026-12-25, and its
@@ -543,3 +544,6 @@ mails on every Monday's run.
   #91's two suites passed again at `9a179e5`, on the job as #92 left it
 - 2026-12-26 Path B's suite passed 4 of 4 on a new private repo at `94373ee`, its first run
   since #91 and #92 changed the `gitleaks` job the ruleset requires (#93, `decisions.md`)
+- 2026-12-27 the Layer 2 README's last verify step, a Falco rule firing, is confirmed in audit
+  and enforce mode: `e2e_rootful/` passed 8 of 8 on GitHub at `affbbe1`, which was the last
+  thing #68 waited for (`decisions.md`)
