@@ -1944,3 +1944,21 @@ other eight. Between `affbbe1` and this entry, nothing changed in the kit's Laye
 `START_HERE.md`, the kit's `bin/`, that test, its `e2e/kit_*.py` helpers or `e2e_rootful/`.
 
 No dependency was added.
+
+## 2026-12-27 · The kit's checkov results reached code scanning in this public repo (#79)
+
+This closes "The workflow has not run yet" in the second #79 entry.
+
+**`.github/workflows/kit-code-scanning.yml` has run five times, each on a push to `staging` on
+2026-12-26, and passed each time.** The first was at `a369d21` (run 51987321702). The last was at
+`9a179e5` (run 52003409343), where checkov passed 180 checks and failed none. The upload step ran,
+and its log reads `Analysis upload status is complete`.
+
+**GitHub lists the results.** `GET repos/{owner}/{repo}/code-scanning/analyses` returns five from
+checkov, one for each run, in the category `checkov` and with no error. Each holds 0 results, as a
+clean scan should. A test holds the job equal to the kit's, apart from the narrowed checkout.
+
+**Still not run:** Path A's suite, and with it the `trivy-fs` upload, on a public repo. Only Michael
+may create one, so that run is a follow-up.
+
+No dependency was added.

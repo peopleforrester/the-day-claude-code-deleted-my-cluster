@@ -547,3 +547,7 @@ mails on every Monday's run.
 - 2026-12-27 the Layer 2 README's last verify step, a Falco rule firing, is confirmed in audit
   and enforce mode: `e2e_rootful/` passed 8 of 8 on GitHub at `affbbe1`, which was the last
   thing #68 waited for (`decisions.md`)
+- 2026-12-27 the kit's `checkov` results reach code scanning on a public repo, the last thing
+  #79 waited for: `.github/workflows/kit-code-scanning.yml` passed here on five pushes to
+  `staging`, and GitHub lists an analysis for each. Path A's suite on a public repo is a
+  follow-up (`decisions.md`)
