@@ -1991,3 +1991,20 @@ its request captured on a local socket, builds the `checks` array as written.
 waits for Michael to create an empty public repo, which only he may do.
 
 No dependency was added.
+
+## 2026-12-28 · The kit stays on Kubernetes 1.37.0 until kind has a 1.38 node image (#69)
+
+Kubernetes 1.38.0 came out on 2026-12-16. The kit's documents name 1.37.0, and the run recorded
+in `docs/run-log.md` on 2026-12-28 used it.
+
+**No kind release can run 1.38.** 0.33.0, from 2026-08-26, is still the newest, and its release
+notes list 1.37.0 as the newest node image. Docker Hub has no `kindest/node` tag for 1.38. A
+node image built here would test the kit on something no reader can pull.
+
+**The other versions are the newest there are.** Kyverno 1.20.0 (chart 3.10.0) and Falco 0.45.2
+(chart 9.2.2) head their chart indexes on 2026-12-28.
+
+**When kind publishes a 1.38 image,** change the version in the documents and the digest in
+`e2e/kit_cluster.py` together, then run Layer 2 again.
+
+No dependency was added.

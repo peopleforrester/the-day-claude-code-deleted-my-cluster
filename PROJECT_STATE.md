@@ -556,3 +556,8 @@ mails on every Monday's run.
   alone (#94). On a public repo, code scanning adds a check of its own named `checkov`. The
   changed command has not run on GitHub yet: a private run is escalated from #94, and the
   public one waits for Michael to create the repo (`decisions.md`)
+- 2026-12-28 `docs/run-log.md` opened with its first entry, a full run of the kit at `dd6c6e0`
+  (#69). Layers 1 and 3 passed with the guide's scores, and Layer 2's three suites passed 121 of
+  121 on kind. The result reads open until `e2e_rootful/` has run on GitHub in this run, for
+  the Falco `kubeadm reset` rule; starting that workflow is escalated from #69. No next delivery
+  is booked. talks-knowledge reads the log for `talks-ready-again`

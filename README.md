@@ -70,7 +70,8 @@ for the timeline, quoted from the session transcript.
   values are redacted; see [`incident/REDACTIONS.md`](incident/REDACTIONS.md).
 - [**`docs/`**](docs/): the **Eight Guardrails Framework**
   ([`the-framework.md`](docs/the-framework.md)), with the bypass column filled in for
-  every enforcement artifact.
+  every enforcement artifact, and the [run log](docs/run-log.md), with a dated entry for
+  each full run of the three-layer kit.
 - [**`hooks/`**](hooks/), the enforcement artifacts themselves: eight agent
   lifecycle hooks and two git hooks, copy-paste ready.
 - [**`workflows/`**](workflows/): CI and end-to-end workflows, the defense-in-depth
