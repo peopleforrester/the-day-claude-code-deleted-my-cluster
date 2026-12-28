@@ -2029,3 +2029,28 @@ protection. Since `dd6c6e0`, neither the kit nor the suite has changed.
 skips both uploads, so this run shows neither. Michael has to create the empty public repo.
 
 The private repo stays until Michael deletes it. No dependency was added.
+
+## 2026-12-28 · conference-management owns the delivery record (#95)
+
+This corrects two entries of 2026-10-31: "conference-knowledge owns the delivery record", and
+the event-state half of "`AGENTS.md` is the one rules file; talks-knowledge is named".
+
+**The registry moved.** `events/registry.yaml` has been on `main` in
+`peopleforrester/conference-management` since 2026-12-04. The file in conference-knowledge now
+holds only a pointer. `AGENTS.md`, `README.md` and `PROJECT_STATE.md` send a reader, and any
+change, to conference-management. The rule from #13 stands: this repo keeps no copy, and the
+registry wins over the README's table.
+
+**Later tags are reported there too.** The step after tagging now opens its issue on
+conference-management. The tests accept a "Reported in" cell on either repo, because the three
+tags so far were reported on conference-knowledge#205 and their rows keep saying so.
+
+**#205 moved with the registry.** It was transferred on 2026-12-04 and is now
+conference-management#160. `gh issue view` does not follow a transfer, so
+`e2e/test_tag_reports_live.py` had been failing. It reads the issue through GitHub's REST API,
+which redirects the old address.
+
+**Left as written:** the earlier entries here and in `PROJECT_STATE.md`'s history, and the two
+files in `delivery-tags/`, whose bytes the tag objects are made from.
+
+No dependency was added.

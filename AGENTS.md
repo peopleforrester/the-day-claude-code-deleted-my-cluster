@@ -28,11 +28,14 @@ predecessor. Do not treat it as authoritative; its forensics were folded into
 ## Delivery record
 
 Conference information is not kept here. Which events this talk was given at,
-their dates, slots, rooms and recordings live in conference-knowledge
-(`~/repos/conferences/conference-knowledge`), `events/registry.yaml`, under
+their dates, slots, rooms and recordings live in
+`peopleforrester/conference-management`
+(`~/repos/conferences/conference-management`), `events/registry.yaml`, under
 `devopsdays-atlanta-2026`, `sreday-austin-2026` and `devopsdays-portland-2026`.
 Read them there. To change them, file an `agent-task` issue on
-`peopleforrester/conference-knowledge`; never write into that checkout.
+`peopleforrester/conference-management`; never write into that checkout. The
+registry was in conference-knowledge until 2026-12-04, and the file there is now
+only a pointer.
 
 The README's "Given at" table is the public rendering of that record, pinned by
 `tests/test_event_details.py`. The delivery tags are under "Delivery tags"
@@ -116,7 +119,7 @@ The Test command collects `tests/` only and runs offline. The E2E command runs
 the README's "Given at" table links resolves on YouTube as this talk;
 `scripts/check-talk-video.sh`, unstubbed, reads FOUND for the Portland Ignite
 on the live channel; every tag in "Tags so far" is named, with its event
-id, on the conference-knowledge issue its row says reported it; and every
+id, on the issue its row says reported it; and every
 action the kit templates, root `workflows/` and `.github/workflows/` pin by SHA is the commit its
 version comment's tag names on GitHub; and
 `hooks/claude-code/lib/extract_commit_message.py` is the live
@@ -145,7 +148,7 @@ kernel probe turned off, loads those rules on a kind cluster and has its pods
 come back Ready beside the enforced policies. It needs the network, `git`, `curl`,
 `docker`, `kind`, `kubectl`, `helm`, the `e2e` dependency group's pinned `yt-dlp`, and `gh` with
 read access to `peopleforrester/conference-knowledge`,
-`peopleforrester/llm-coding-workflow` and `peopleforrester/scripts-knowledge`,
+`peopleforrester/conference-management`, `peopleforrester/llm-coding-workflow` and `peopleforrester/scripts-knowledge`,
 which are private, and fails when any is missing.
 
 `e2e_rootful/` is a third suite: `uv run pytest -q e2e_rootful`. It installs
@@ -210,10 +213,11 @@ together; a test compares the two (`decisions.md`, #79).
   and talk scripts handed over from conference-management. Corrections to the
   register go there as an `agent-task` issue on `peopleforrester/talks-knowledge`.
 - **Event state** (conferences, dates, CFPs, acceptances, slots, rooms,
-  recordings, contacts and travel): conference-knowledge
-  (`~/repos/conferences/conference-knowledge`), `events/registry.yaml` and
-  `speaking/`. Read it there and keep no copy here; to change it, file an
-  `agent-task` issue on `peopleforrester/conference-knowledge`.
+  recordings, contacts and travel): conference-management
+  (`peopleforrester/conference-management`,
+  `~/repos/conferences/conference-management`), `events/registry.yaml`,
+  `speaking/` and `travel/`. Read it there and keep no copy here; to change it,
+  file an `agent-task` issue on `peopleforrester/conference-management`.
 - **The talk itself** (content, argument, incident forensics, guardrails, its
   own current abstract in `abstract/abstract.md`): this repo.
 - **Decisions** about this repo: `decisions.md`, append-only. **State:**
@@ -225,9 +229,9 @@ Every delivery of this talk is recorded as an annotated git tag, not as a fork
 or an event repo. One repo per talk; the event is a tag.
 
 **Name:** `delivered/<event-id>`, where `<event-id>` is the event's `id` in
-conference-knowledge `events/registry.yaml` (for example
+conference-management's `events/registry.yaml` (for example
 `devopsdays-portland-2026`). The `delivered/` prefix keeps these clear of semver
-tags. `conference-management`'s `check_registry.py` looks for exactly this name
+tags. That repo's `check_registry.py` looks for exactly this name
 in the repos the registry lists for the event.
 
 **When:** on the day, before or right after walking on stage. Tag the commit
@@ -265,7 +269,7 @@ with `-F message=@delivery-tags/<event-id>.txt`, and `tagger[name]`,
 with `ref=refs/tags/delivered/<event-id>` and `sha` as the tag object's SHA.
 GitHub refuses the ref if the object it made differs from the local one.
 
-Then open an issue on `peopleforrester/conference-knowledge` asking for the
+Then open an issue on `peopleforrester/conference-management` asking for the
 tag to be recorded as the event's `delivered_tag`, with this repo in the event's
 `repos`, and add a row below whose "Reported in" cell names that issue. That
 issue is how `conference-management` learns of the tag; a tag no issue names is
@@ -295,7 +299,9 @@ SREday Austin's annotation is in #30's escalation, not in `delivery-tags/`. All
 three are reported on conference-knowledge#205: Atlanta and Portland in its
 body, SREday Austin in a comment added from #30, because no separate issue was
 filed for it. That issue waits on the push, since `check_registry.py` reports a
-`delivered_tag` missing until the tag is on GitHub.
+`delivered_tag` missing until the tag is on GitHub. It was transferred with the
+registry on 2026-12-04 and is now `peopleforrester/conference-management#160`;
+its old address redirects there.
 
 **Atlanta is approximate** because this repo did not hold the Atlanta material
 when the talk was given on 2026-04-21. Its only commit then was the SREday Texas

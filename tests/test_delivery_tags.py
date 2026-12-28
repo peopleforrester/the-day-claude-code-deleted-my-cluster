@@ -14,9 +14,10 @@ ROW = re.compile(
     r"^\| `(?P<tag>[^`]+)` \| `(?P<commit>[0-9a-f]+)` \| (?P<deck>[^|]+) \| (?P<kind>[^|]+) \|"
     r" `(?P<reported>[^`]+)` \|$"
 )
-# The issue on conference-knowledge, which owns events/registry.yaml, that asks
-# for the tag to be recorded as the event's delivered_tag.
-REPORT_ISSUE = re.compile(r"peopleforrester/conference-knowledge#[1-9][0-9]*")
+# The issue that asks for the tag to be recorded as the event's delivered_tag, on
+# the repo that owns events/registry.yaml: conference-management, or
+# conference-knowledge for a tag reported before the registry moved (#95).
+REPORT_ISSUE = re.compile(r"peopleforrester/conference-(?:management|knowledge)#[1-9][0-9]*")
 
 
 def delivery_rows(agents_md: str) -> list[dict[str, str]]:
@@ -75,20 +76,20 @@ def test_sreday_austin_is_listed_on_the_commit_main_held_at_the_slot(
     assert row["kind"] == "approximate"
 
 
-def test_each_tag_is_reported_on_a_conference_knowledge_issue(
+def test_each_tag_is_reported_on_a_registry_issue(
     rows: list[dict[str, str]],
 ) -> None:
-    """Each row names the conference-knowledge issue that asked for the tag (#9, #32).
+    """Each row names the issue that asked the registry's repo for the tag (#9, #32).
 
     That issue is how conference-management learns of a tag and records it as
-    the event's delivered_tag. Atlanta and Portland are in #205's body and
-    SREday Austin in a comment on it; the e2e suite reads the issue itself.
+    the event's delivered_tag. Atlanta and Portland are in the body of
+    conference-knowledge#205 and SREday Austin in a comment on it; the e2e suite reads the issue itself.
     """
     assert rows, "'Tags so far' lists no tags"
     for row in rows:
         assert REPORT_ISSUE.fullmatch(row["reported"]), (
             f"{row['tag']}: 'Reported in' reads {row['reported']!r}, not a "
-            "peopleforrester/conference-knowledge issue"
+            "peopleforrester/conference-management or conference-knowledge issue"
         )
     reported = {r["tag"]: r["reported"] for r in rows}
     for tag in (
@@ -99,11 +100,11 @@ def test_each_tag_is_reported_on_a_conference_knowledge_issue(
         assert reported[tag] == "peopleforrester/conference-knowledge#205", tag
 
 
-def test_the_convention_reports_each_tag_to_conference_knowledge(agents_md: str) -> None:
-    """The steps after tagging still ask conference-knowledge to record the tag."""
+def test_the_convention_reports_each_tag_to_conference_management(agents_md: str) -> None:
+    """The steps after tagging ask conference-management, the registry's repo, to record the tag."""
     section = " ".join(delivery_tags_section(agents_md).split())
     assert (
-        "open an issue on `peopleforrester/conference-knowledge` asking for the tag "
+        "open an issue on `peopleforrester/conference-management` asking for the tag "
         "to be recorded as the event's `delivered_tag`, with this repo in the event's "
         "`repos`"
     ) in section

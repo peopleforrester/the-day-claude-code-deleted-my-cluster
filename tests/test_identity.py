@@ -1,5 +1,5 @@
 # ABOUTME: Asserts the talk-repo fleet standard: one rules file, a decision log, and pointers out.
-# ABOUTME: talks-knowledge holds the register and abstracts; conference-knowledge holds event state (#16).
+# ABOUTME: talks-knowledge holds the register and abstracts; conference-management holds event state (#16, #95).
 
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ def test_agents_md_says_where_things_live(repo_root: Path) -> None:
             "talks-knowledge",
             "talks/register.md",
             "abstracts",
-            "conference-knowledge",
+            "peopleforrester/conference-management",
             "events/registry.yaml",
             "decisions.md",
             "PROJECT_STATE.md",
@@ -54,7 +54,7 @@ def test_readme_states_who_this_repo_is(readme: str) -> None:
             "| Status |",
             "| Built from |",
             "talks-knowledge",
-            "conference-knowledge",
+            "peopleforrester/conference-management",
         )
         if label not in section
     ]

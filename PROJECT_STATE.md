@@ -35,10 +35,11 @@ DevOpsDays Atlanta ignite repo.
 
 ## Delivery record
 
-Kept in conference-knowledge, `events/registry.yaml`, under
+Kept in `peopleforrester/conference-management`, `events/registry.yaml`, under
 `devopsdays-atlanta-2026`, `sreday-austin-2026` and `devopsdays-portland-2026`:
-dates, slots, rooms and recordings. The README's "Given at" table is the public
-rendering. This repo keeps no other copy (#13).
+dates, slots, rooms and recordings. To change them, file an `agent-task` issue on
+that repo. The README's "Given at" table is the public rendering. This repo keeps
+no other copy (#13, #95).
 
 ## Next step
 
@@ -148,13 +149,13 @@ mails on every Monday's run.
 - Tests: `uv run pytest -q`. The suite checks the repo's claims against its own
   contents, not application behavior.
 - E2E: `uv run --group e2e pytest -q e2e`. Checks the linked recordings and the
-  video check against live YouTube, and each delivery tag's report on its
-  conference-knowledge issue, the extractor against llm-coding-workflow, and
+  video check against live YouTube, and each delivery tag's report on the
+  issue its row names, the extractor against llm-coding-workflow, and
   `sk-tmp-check` from scripts-knowledge over the repo, and the kit's Kyverno
   policies and Falco install on a kind cluster it creates, and the kit's conftest
   job on its pinned release; needs the network, `curl`, `docker`, `kind`,
   `kubectl`, `helm`, the pinned `yt-dlp`, and `gh` with read access to conference-knowledge,
-  llm-coding-workflow and scripts-knowledge.
+  conference-management, llm-coding-workflow and scripts-knowledge.
 - Rootful: `uv run pytest -q e2e_rootful`, run by the workflow below. Runs the
   kit's Falco install on a kind cluster, kernel probe on (#67), and the Layer 2
   README's last verify step (#68). All eight tests passed on GitHub on 2026-12-26,
@@ -561,3 +562,7 @@ mails on every Monday's run.
   121 on kind. The result reads open until `e2e_rootful/` has run on GitHub in this run, for
   the Falco `kubeadm reset` rule; starting that workflow is escalated from #69. No next delivery
   is booked. talks-knowledge reads the log for `talks-ready-again`
+- 2026-12-28 this repo's event pointers name `peopleforrester/conference-management`, where
+  `events/registry.yaml` moved on 2026-12-04 (#95). The three tag rows still cite
+  conference-knowledge#205, which was transferred and is now conference-management#160.
+  `e2e/test_tag_reports_live.py` had failed since the transfer and follows it now (`decisions.md`)

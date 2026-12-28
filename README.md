@@ -16,7 +16,7 @@ here; the material lives here.
 | Status | Delivered three times, listed under "Given at" below. No further delivery is booked as of 2026-10-31. The current abstract for the next submission is [`abstract/abstract.md`](abstract/abstract.md) |
 | Built from | `peopleforrester/SREday-Texas-2026`, whose history this repo carries, and `peopleforrester/DevOpsDaysAtlanta_2026_Cluster_Destruction_Ignite`; the 2025 evidence is recovered from `mforrester-home-lab`, the 2026 account from the `Unleash_an_Agent_Watch_It_Burn` session transcript. See "Provenance" below |
 | Registered in | `peopleforrester/talks-knowledge`, the source of truth for the talks: row 1 of `talks/register.md` (idea `deleted-my-cluster`), the research index, and the abstract library |
-| Event state | `peopleforrester/conference-knowledge`: dates, CFPs, acceptances and the delivery record |
+| Event state | `peopleforrester/conference-management`, `events/registry.yaml`: dates, CFPs, acceptances and the delivery record |
 
 ## Given at
 
@@ -27,10 +27,10 @@ here; the material lives here.
 | DevOpsDays Portland 2026 | 2026-09-10, 13:50 | 5-minute Ignite, 20 slides | The 2026 fleet incident added; closes on verification, not blast radius | [video](https://www.youtube.com/watch?v=rUJ07SnFsXA) |
 
 The speaking record itself (events, dates, slots, rooms and recordings) is
-kept in `peopleforrester/conference-knowledge`, `events/registry.yaml`, under the
+kept in `peopleforrester/conference-management`, `events/registry.yaml`, under the
 ids `devopsdays-atlanta-2026`, `sreday-austin-2026` and
 `devopsdays-portland-2026`. This table is its public rendering; where the two
-disagree, the registry wins.
+disagree, the registry wins. A change to an event is an issue on that repo.
 
 The Ignite came first and the long form followed. The three-layer model is the
 five-minute condensation; the Eight Guardrails Framework is the full articulation.
