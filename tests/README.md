@@ -125,9 +125,9 @@ Its branch protection checks passed on GitHub on 2026-12-25, on a private repo
 All six passed on a third on 2026-12-26, with the `trivy-fs` job on Trivy v0.77.0 (#90).
 With the check of the first push added, all seven passed at `3eee632` on a fourth that day, and
 at `9a179e5` on a fifth, after #92 changed the `gitleaks` job (#91).
-Path A has since changed to name the app each required check comes from, and has not run on
-GitHub in that form (#94). The suite has not been run on a public repo, which only Michael
-may create.
+All seven passed again on a sixth on 2026-12-27, at `dd6c6e0`, which made Path A name the app
+each required check comes from (`decisions.md`, #94). The suite has not been run on a public
+repo, which only Michael may create.
 `.github/workflows/kit-code-scanning.yml` runs the kit's `checkov` job and its upload in
 this repo, which is public.
 

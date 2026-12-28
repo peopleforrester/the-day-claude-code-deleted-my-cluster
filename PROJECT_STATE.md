@@ -164,8 +164,8 @@ mails on every Monday's run.
   protection step there (#70), which passed on GitHub on 2026-12-25, and its
   security scans on a clean and a violating pull request (#79), which passed on a
   private repo the same day. All six tests passed on another on 2026-12-26, at `aeeaf26` (#90),
-  and all seven at `9a179e5` once it checked the first push (#91). It is owed a private run
-  and a public one since Path A changed (#94).
+  and all seven at `9a179e5` once it checked the first push (#91). All seven passed again on
+  2026-12-27 at `dd6c6e0`, which changed Path A. It is still owed a run on a public repo (#94).
 - GitHub, Path B: `KIT_EMPTY_TERRAFORM_REPO=owner/name uv run pytest -q -rP
   e2e_github/test_ruleset_live.py`, by hand on another empty repo, with `terraform`.
   It passed on GitHub on 2026-12-25 (#78), and with its `evaluate.sh` check on
@@ -554,8 +554,8 @@ mails on every Monday's run.
   follow-up (`decisions.md`)
 - 2026-12-27 Path A of `START_HERE.md` requires `checkov` and `gitleaks` from GitHub Actions
   alone (#94). On a public repo, code scanning adds a check of its own named `checkov`. The
-  changed command has not run on GitHub yet: a private run is escalated from #94, and the
-  public one waits for Michael to create the repo (`decisions.md`)
+  suite passed 7 of 7 with the changed command on a new private repo at `dd6c6e0` the same day.
+  The public run waits for Michael to create the repo (`decisions.md`)
 - 2026-12-28 `docs/run-log.md` opened with its first entry, a full run of the kit at `dd6c6e0`
   (#69). Layers 1 and 3 passed with the guide's scores, and Layer 2's three suites passed 121 of
   121 on kind. The result reads open until `e2e_rootful/` has run on GitHub in this run, for

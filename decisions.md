@@ -2008,3 +2008,24 @@ node image built here would test the kit on something no reader can pull.
 `e2e/kit_cluster.py` together, then run Layer 2 again.
 
 No dependency was added.
+
+## 2026-12-28 · The changed Path A passed on a new private repo (#94)
+
+This closes the private half of "Not yet run on GitHub" in the first #94 entry.
+
+**All seven tests of `e2e_github/test_branch_protection_live.py` passed at `dd6c6e0`** on
+2026-12-27, in 207 seconds, on the new private repo
+`peopleforrester/guardrails-kit-throwaway-94-private`. Path A exited 0, and `main` there requires
+`checkov` and `gitleaks` from app 15368, GitHub Actions, alone. `evaluate.sh` passes branch
+protection. Since `dd6c6e0`, neither the kit nor the suite has changed.
+
+| What ran | Run | Result |
+|---|---|---|
+| First push to `main` | [52187458408](https://github.com/peopleforrester/guardrails-kit-throwaway-94-private/actions/runs/52187458408) | all five jobs pass |
+| Clean pull request | [52187613715](https://github.com/peopleforrester/guardrails-kit-throwaway-94-private/actions/runs/52187613715) | all five jobs pass, uploads skipped |
+| Pull request with a privileged pod | [52187726155](https://github.com/peopleforrester/guardrails-kit-throwaway-94-private/actions/runs/52187726155) | `checkov` fails, as it must |
+
+**The public run is still owed.** A private repo has no code scanning check named `checkov` and
+skips both uploads, so this run shows neither. Michael has to create the empty public repo.
+
+The private repo stays until Michael deletes it. No dependency was added.
