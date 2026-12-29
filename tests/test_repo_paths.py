@@ -42,7 +42,7 @@ def test_no_tracked_file_names_a_retired_repos_location(repo_root: Path) -> None
 
 # Where agentic-covenants lives since the restructure (`repo-management
 # whereis agentic-covenants`), and its GitHub home.
-COVENANTS_PATH = "~/repos/portfolio/agentic-covenants"
+COVENANTS_PATH = "~/repos/tech-books/agentic-covenants"
 COVENANTS_URL = "https://github.com/peopleforrester/agentic-covenants"
 
 
@@ -60,7 +60,7 @@ def _section(text: str, heading: str) -> str:
 def test_agents_md_points_at_agentic_covenants_under_portfolio(
     repo_root: Path,
 ) -> None:
-    """AGENTS.md's framework-evolution section names `~/repos/portfolio/agentic-covenants` (#11, #37).
+    """AGENTS.md's framework-evolution section names `~/repos/tech-books/agentic-covenants` (#11, #37).
 
     Checking only that the retired path is gone would pass any other wrong
     path, so the section must name this one, and no `~/repos` path to
